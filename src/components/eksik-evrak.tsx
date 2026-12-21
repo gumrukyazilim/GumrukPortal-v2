@@ -3,9 +3,7 @@ import type { AracSatiri } from '@/lib/arac'
 import { cn } from '@/lib/utils'
 import { Rozet } from './rozet'
 
-const GORUNEN = 2
-
-/** Açık araçta eksik evrakın ilk ikisi ve +N; kapalı araçta evrak takibi bittiği için gizli. */
+/** Açık araçta eksik evrakın tamamı, sığmazsa alt satıra geçer; kapalı araçta evrak takibi bittiği için gizli. */
 export function EksikEvrak({ satir, className }: { satir: AracSatiri; className?: string }) {
   if (!satir.acik) return null
 
@@ -19,21 +17,15 @@ export function EksikEvrak({ satir, className }: { satir: AracSatiri; className?
   }
 
   const liste = `Eksik evrak (${eksikler.length}): ${eksikler.map((e) => e.ad).join(', ')}`
-  const kalan = eksikler.length - GORUNEN
   return (
-    <span title={liste} className={cn('inline-flex items-center gap-1', className)}>
+    <span title={liste} className={cn('flex max-w-64 flex-wrap items-center gap-1', className)}>
       <span className="sr-only">{liste}</span>
       <span className="contents" aria-hidden="true">
-        {eksikler.slice(0, GORUNEN).map((e) => (
+        {eksikler.map((e) => (
           <Rozet key={e.tip} ton={e.suruyor ? 'mavi' : 'sari'} className="px-1.5">
             {e.kisa}
           </Rozet>
         ))}
-        {kalan > 0 && (
-          <Rozet ton="notr" className="px-1.5">
-            +{kalan}
-          </Rozet>
-        )}
       </span>
     </span>
   )
