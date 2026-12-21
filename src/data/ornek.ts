@@ -1,0 +1,97 @@
+import { gunEkle, tarihYaz } from '@/lib/bicim'
+import type { Arac } from '@/lib/tipler'
+
+// Tamamı uydurma kayıtlar: gerçek firma, şasi veya müşteri bilgisi içermez.
+const FIRMALAR = ['ÖRNEK OTOMOTİV', 'DEMO MOTORS', 'DENEME İTHALAT', 'NUMUNE OTO']
+const MODELLER: [marka: string, model: string, wmi: string, fiyat: number][] = [
+  ['BMW', 'X5 XDRIVE50E', 'WBA', 78_500],
+  ['MERCEDES-BENZ', 'GLC 300 E', 'W1N', 64_200],
+  ['PORSCHE', 'MACAN 4', 'WP1', 82_900],
+  ['LAND ROVER', 'DEFENDER 110', 'SAL', 71_300],
+  ['AUDI', 'Q8 E-TRON', 'WAU', 69_750],
+  ['FORD', 'MUSTANG GT', '1FA', 48_600],
+  ['TOYOTA', 'LAND CRUISER', 'JTM', 88_400],
+  ['VOLKSWAGEN', 'MULTIVAN', 'WV2', 57_900],
+]
+const RENKLER = ['SİYAH', 'BEYAZ', 'GRİ', 'LACİVERT']
+
+/** Açık araçların kaç gün önce geldiği; ardiye kademelerinin sınırlarını da içerir. */
+const ACIK_GUNLER = [0, 2, 5, 8, 11, 14, 17, 18, 19, 20, 23, 27, 31, 36, 42, 49, 50, 58, 66, 79, 80, 97, 124]
+const KAPALI_GUNLER = [35, 48, 63, 77, 92, 104, 118, 133, 151, 169, 188, 204, 226, 247, 268, 291, 312, 330]
+
+const sayiTR = (n: number) => n.toLocaleString('tr-TR')
+
+export function ornekAraclar(bugun: Date): Arac[] {
+  const once = (gun: number) => tarihYaz(gunEkle(bugun, -gun))
+
+  const temel = (i: number, gun: number): Arac => {
+    const [marka, model, wmi, fiyat] = MODELLER[i % MODELLER.length]
+    const fatura = fiyat + (i % 5) * 1_250
+    return {
+      firma: FIRMALAR[(i * 3 + (i % 7)) % FIRMALAR.length],
+      marka,
+      model,
+      yil: String(bugun.getFullYear() - (i % 9 === 4 ? 1 : 0)),
+      renk: RENKLER[i % RENKLER.length],
+      sasi: `${wmi}TEST${String(1_000_000_101 + i * 37)}`,
+      tarih: once(gun),
+      // Gerçek kayıtlardaki gibi karışık biçim: kimi sayı, kimi "78.500" metni.
+      fatura: i % 2 ? fatura : sayiTR(fatura),
+      teslim: i % 6 === 0 ? 'EXW' : 'CIF',
+      ozetBeyan: `ORNEK-OB-${1000 + i}`,
+      evrakLink: i % 7 === 6 ? '' : 'https://example.com/ornek-evrak-klasoru',
+    }
+  }
+
+  const acik = ACIK_GUNLER.map((gun, i): Arac => {
+    const tse = gun < 10 ? 0 : i % 3
+    const d: Arac = {
+      ...temel(i, gun),
+      evrak: 'Açık',
+      evrakler: { TSE: tse, ATR: i % 2 === 0, COC: gun > 15, ONAY: gun > 25, IMEI: i % 3 !== 0 },
+    }
+    if (gun > 25) Object.assign(d.evrakler!, { COO: true, ART44: true, EORI: true })
+    if (gun > 40) d.transferler = [{ belgeId: `2026${10_000 + i}` }]
+    if (gun > 50) d.navlunTutar = '1500'
+    if (tse > 0) d.tseBasvuruNo = `ORNEK-${2000 + i}`
+    if (tse === 2) {
+      d.ulmRaporNo = `ORNEK-ULM-${300 + i}`
+      d.tseOnayTarihi = gunEkle(bugun, -Math.max(1, gun - 12)).toISOString()
+    }
+    if (gun > 20 && i % 4 !== 1) d.ekSure = once(gun - 18)
+    if (gun > 60) d.antTarih = once(gun - 40)
+    if (gun > 30 && i % 5 === 0) {
+      d.kiymVv = once(gun - 22)
+      if (i % 2) d.kiymGt = once(gun - 28)
+      d.kiymet = sayiTR(MODELLER[i % MODELLER.length][3] + 9_400)
+    }
+    if (i % 4 === 2) d.not = 'Örnek not: Yedek anahtar ve servis kitapçığı araçla birlikte teslim alındı.'
+    return d
+  })
+
+  const kapali = KAPALI_GUNLER.map((gun, j): Arac => {
+    const i = j + ACIK_GUNLER.length
+    const matrah = Math.round(MODELLER[i % MODELLER.length][3] * 50)
+    const gv = Math.round(matrah * 0.1)
+    const kdvm = matrah + gv
+    const kdv = Math.round(kdvm * 0.2)
+    return {
+      ...temel(i, gun),
+      evrak: 'Kapalı',
+      kapanisTarih: once(gun - 24),
+      beynmCif: once(gun - 21),
+      beyanname: `ORNEK-BYN-${5000 + j}`,
+      kiymet: ['K.YOK', '0', sayiTR(matrah / 50 + 5_000)][j % 3],
+      evrakler: { TSE: 2, ATR: true, COC: true, ONAY: true, IMEI: true },
+      tseBasvuruNo: `ORNEK-${2500 + j}`,
+      ulmRaporNo: `ORNEK-ULM-${400 + j}`,
+      gvm: matrah,
+      gv,
+      kdvm,
+      kdvTutari: kdv,
+      toplamVergi: gv + kdv,
+    }
+  })
+
+  return [...acik, ...kapali]
+}

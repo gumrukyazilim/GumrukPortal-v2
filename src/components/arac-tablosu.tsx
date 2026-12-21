@@ -1,0 +1,372 @@
+import { useEffect, type ReactNode } from 'react'
+import {
+  createColumnHelper,
+  createPaginatedRowModel,
+  createSortedRowModel,
+  rowPaginationFeature,
+  rowSortingFeature,
+  tableFeatures,
+  useTable,
+} from '@tanstack/react-table'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, FileWarning, FolderOpen, Search, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { KADEME_ARALIK } from '@/lib/ardiye'
+import { FILTRELER, type AracSatiri, type Filtre } from '@/lib/arac'
+import { guvenliLink, paraYaz, tarihGoster } from '@/lib/bicim'
+import { KADEME_TON, kalanGunMetni, kalanGunTonu } from '@/lib/renk'
+import { cn } from '@/lib/utils'
+import { DurumRozeti, KademeCubugu, KademeLejanti, Rozet, TseRozeti } from './rozet'
+import { EksikEvrak } from './eksik-evrak'
+import { SasiNo } from './sasi-no'
+
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  rowPaginationFeature,
+  paginatedRowModel: createPaginatedRowModel(),
+})
+const h = createColumnHelper<typeof features, AracSatiri>()
+
+const YOK: ReactNode = <span className="text-muted-foreground">—</span>
+const trSirala = (a: string, b: string) => a.localeCompare(b, 'tr')
+const aracAdi = (s: AracSatiri) => [s.arac.marka, s.arac.model].filter(Boolean).join(' ')
+
+const EKSIK = 'eksik'
+
+const columns = h.columns([
+  h.accessor((s) => `${s.arac.firma ?? ''} ${aracAdi(s)}`, {
+    id: 'firma',
+    header: 'Firma / Araç',
+    sortFn: (a, b, id) => trSirala(a.getValue<string>(id), b.getValue<string>(id)),
+    cell: ({ row: { original: s } }) => (
+      <div className="min-w-44">
+        <div className="font-medium">{s.arac.firma || '—'}</div>
+        <div className="text-xs text-muted-foreground">
+          {aracAdi(s) || 'Araç bilgisi yok'}
+          {s.arac.yil ? ` · ${s.arac.yil}` : ''}
+        </div>
+        <EksikEvrak satir={s} className="mt-1.5" />
+      </div>
+    ),
+  }),
+  h.accessor((s) => s.arac.sasi ?? '', {
+    id: 'sasi',
+    header: 'Şasi No',
+    sortFn: (a, b, id) => trSirala(a.getValue<string>(id), b.getValue<string>(id)),
+    cell: ({ row: { original: s } }) => <SasiNo sasi={s.arac.sasi} />,
+  }),
+  h.accessor((s) => s.gelis?.getTime(), {
+    id: 'gelis',
+    header: 'Geliş',
+    sortUndefined: 'last',
+    cell: ({ row: { original: s } }) => <span className="tabular-nums">{tarihGoster(s.arac.tarih) || '—'}</span>,
+  }),
+  h.accessor((s) => s.gecenGun ?? undefined, {
+    id: 'gecen',
+    header: 'Geçen Gün',
+    sortUndefined: 'last',
+    cell: ({ row: { original: s } }) =>
+      s.gecenGun === null ? (
+        YOK
+      ) : (
+        <Rozet ton={KADEME_TON[s.kademe]} title={`Ardiye kademesi: ${KADEME_ARALIK[s.kademe]}`}>
+          {s.gecenGun}
+        </Rozet>
+      ),
+  }),
+  h.accessor(
+    (s) => (s.kalanGun === null ? undefined : s.kalanGun === 'Süresiz' ? Number.MAX_SAFE_INTEGER : s.kalanGun),
+    {
+      id: 'kalan',
+      header: 'Kalan Gün',
+      sortDescFirst: false,
+      sortUndefined: 'last',
+      cell: ({ row: { original: s } }) =>
+        s.kalanGun === null ? (
+          YOK
+        ) : (
+          <Rozet ton={kalanGunTonu(s)} title={`Son gün: ${s.sonGun}`}>
+            {kalanGunMetni(s)}
+          </Rozet>
+        ),
+    },
+  ),
+  h.accessor((s) => s.ardiye ?? undefined, {
+    id: 'ardiye',
+    header: 'Ardiye',
+    sortUndefined: 'last',
+    cell: ({ row: { original: s } }) =>
+      s.ardiye === null ? (
+        YOK
+      ) : (
+        <span className="inline-flex flex-col items-start gap-1" title={`Ardiye kademesi: ${KADEME_ARALIK[s.kademe]}`}>
+          <Rozet ton={KADEME_TON[s.kademe]}>{paraYaz(s.ardiye, '₺')}</Rozet>
+          <KademeCubugu kademe={s.kademe} />
+        </span>
+      ),
+  }),
+  h.accessor((s) => s.tse, {
+    id: 'tse',
+    header: 'TSE',
+    cell: ({ row }) => <TseRozeti tse={row.original.tse} />,
+  }),
+  h.accessor((s) => (!s.acik ? 2 : s.kiymette ? 1 : 0), {
+    id: 'durum',
+    header: 'Durum',
+    cell: ({ row }) => <DurumRozeti satir={row.original} />,
+  }),
+  // Ayrı sütun olarak çizilmez; yalnızca firma/araç başlığındaki sıralamayı besler.
+  h.accessor((s) => (s.acik ? s.eksikler.length : undefined), {
+    id: EKSIK,
+    sortDescFirst: true,
+    sortUndefined: 'last',
+  }),
+  h.display({
+    id: 'evrak',
+    header: 'Evrak',
+    cell: ({ row: { original: s } }) => {
+      const link = guvenliLink(s.arac.evrakLink)
+      if (!link) return YOK
+      return (
+        <Button asChild variant="ghost" size="icon-sm">
+          <a
+            href={link}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`${s.arac.sasi ?? 'Araç'} evrak klasörünü aç`}
+            title="Evrak klasörünü aç"
+          >
+            <FolderOpen />
+          </a>
+        </Button>
+      )
+    },
+  }),
+])
+
+function SiralaDugmesi({ yon, onClick, title, className, children }: {
+  yon: false | 'asc' | 'desc'
+  onClick?: (e: unknown) => void
+  title?: string
+  className?: string
+  children: ReactNode
+}) {
+  const Ikon = yon === 'asc' ? ArrowUp : yon === 'desc' ? ArrowDown : ArrowUpDown
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={onClick}
+      className={cn(
+        'inline-flex cursor-pointer items-center gap-1 rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+        yon && 'text-foreground',
+        className,
+      )}
+    >
+      {children}
+      <Ikon className={cn('size-3', !yon && 'opacity-40')} aria-hidden="true" />
+    </button>
+  )
+}
+
+const BASLANGIC = {
+  sorting: [{ id: 'gecen', desc: true }],
+  pagination: { pageIndex: 0, pageSize: 15 },
+}
+
+interface Props {
+  satirlar: AracSatiri[]
+  arama: string
+  onArama: (s: string) => void
+  filtre: Filtre
+  onFiltre: (f: Filtre) => void
+  yalnizEksik: boolean
+  onYalnizEksik: (a: boolean) => void
+  eksikSayisi: number
+  onSec: (s: AracSatiri) => void
+}
+
+export function AracTablosu({
+  satirlar, arama, onArama, filtre, onFiltre, yalnizEksik, onYalnizEksik, eksikSayisi, onSec,
+}: Props) {
+  const table = useTable({
+    features,
+    columns,
+    data: satirlar,
+    initialState: BASLANGIC,
+    getRowId: (s) => s.id,
+    enableSortingRemoval: false,
+    // Canlı veri güncellemesi kullanıcıyı ilk sayfaya atmasın.
+    autoResetPageIndex: false,
+  })
+  const { setPageIndex } = table
+
+  useEffect(() => setPageIndex(0), [arama, filtre, yalnizEksik, setPageIndex])
+
+  const { pageIndex, pageSize } = table.state.pagination
+  const sayfaSayisi = Math.max(1, Math.ceil(satirlar.length / pageSize))
+  useEffect(() => {
+    if (pageIndex >= sayfaSayisi) setPageIndex(sayfaSayisi - 1)
+  }, [pageIndex, sayfaSayisi, setPageIndex])
+
+  const filtreli = arama !== '' || filtre !== 'tumu' || yalnizEksik
+  const ilk = satirlar.length ? pageIndex * pageSize + 1 : 0
+  const son = Math.min(satirlar.length, (pageIndex + 1) * pageSize)
+
+  return (
+    <section aria-label="Araçlar" className="min-w-0 rounded-xl border bg-card">
+      <div className="flex flex-wrap items-center gap-2 border-b p-3">
+        <div className="relative min-w-56 flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            value={arama}
+            onChange={(e) => onArama(e.target.value)}
+            placeholder="Şasi, firma, marka, beyanname ara"
+            aria-label="Tabloda ara"
+            className="pl-8"
+          />
+        </div>
+        <Select value={filtre} onValueChange={(v) => onFiltre(v as Filtre)}>
+          <SelectTrigger className="w-52" aria-label="Durum filtresi">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {FILTRELER.map((f) => (
+              <SelectItem key={f.deger} value={f.deger}>
+                {f.etiket}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          variant={yalnizEksik ? 'default' : 'outline'}
+          aria-pressed={yalnizEksik}
+          disabled={filtre === 'kapali'}
+          onClick={() => onYalnizEksik(!yalnizEksik)}
+        >
+          <FileWarning /> Eksik Evraklı <span className="tabular-nums opacity-75">{eksikSayisi}</span>
+        </Button>
+        {filtreli && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              onArama('')
+              onFiltre('tumu')
+              onYalnizEksik(false)
+            }}
+          >
+            <X /> Temizle
+          </Button>
+        )}
+        <div className="xl:ml-auto">
+          <KademeLejanti />
+        </div>
+      </div>
+
+      <Table>
+        <TableHeader>
+          {table.getHeaderGroups().map((g) => (
+            <TableRow key={g.id} className="hover:bg-transparent">
+              {g.headers.filter((b) => b.column.id !== EKSIK).map((baslik) => {
+                const eksik = baslik.column.id === 'firma' ? table.getColumn(EKSIK) : undefined
+                const yon = baslik.column.getIsSorted() || (eksik?.getIsSorted() ?? false)
+                return (
+                  <TableHead
+                    key={baslik.id}
+                    aria-sort={yon === 'asc' ? 'ascending' : yon === 'desc' ? 'descending' : undefined}
+                    className="text-xs text-muted-foreground first:pl-4"
+                  >
+                    {baslik.column.getCanSort() ? (
+                      <SiralaDugmesi
+                        yon={baslik.column.getIsSorted()}
+                        onClick={baslik.column.getToggleSortingHandler()}
+                      >
+                        <table.FlexRender header={baslik} />
+                      </SiralaDugmesi>
+                    ) : (
+                      <table.FlexRender header={baslik} />
+                    )}
+                    {eksik && (
+                      <SiralaDugmesi
+                        yon={eksik.getIsSorted()}
+                        onClick={eksik.getToggleSortingHandler()}
+                        title="Eksik evrak sayısına göre sırala"
+                        className="ml-3"
+                      >
+                        Eksik evrak
+                      </SiralaDugmesi>
+                    )}
+                  </TableHead>
+                )
+              })}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.map((row) => (
+            <TableRow
+              key={row.id}
+              tabIndex={0}
+              onClick={() => onSec(row.original)}
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault()
+                  onSec(row.original)
+                }
+              }}
+              className="cursor-pointer outline-none focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
+              {row.getAllCells().filter((c) => c.column.id !== EKSIK).map((cell) => (
+                <TableCell key={cell.id} className="py-2.5 first:pl-4">
+                  <table.FlexRender cell={cell} />
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+          {satirlar.length === 0 && (
+            <TableRow className="hover:bg-transparent">
+              <TableCell colSpan={columns.length - 1} className="h-32 text-center text-muted-foreground">
+                {filtreli ? 'Bu arama ve filtreye uyan araç yok.' : 'Henüz araç kaydı yok.'}
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+
+      <div className="flex items-center justify-between gap-2 border-t p-3 text-sm text-muted-foreground">
+        <span className="tabular-nums" aria-live="polite">
+          {ilk}–{son} / {satirlar.length} araç
+        </span>
+        <div className="flex items-center gap-2">
+          <span className="tabular-nums">
+            Sayfa {pageIndex + 1} / {sayfaSayisi}
+          </span>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Önceki sayfa"
+            disabled={pageIndex === 0}
+            onClick={() => setPageIndex(pageIndex - 1)}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Sonraki sayfa"
+            disabled={pageIndex + 1 >= sayfaSayisi}
+            onClick={() => setPageIndex(pageIndex + 1)}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      </div>
+    </section>
+  )
+}

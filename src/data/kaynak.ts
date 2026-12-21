@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react'
+import { YEDEK_TARIFE, type Tarifeler } from '@/lib/ardiye'
+import type { OkumaDurumu } from './firebase-oku'
+import { ornekAraclar } from './ornek'
+
+/**
+ * Canlı adreste gerçek veri, diğer her yerde örnek veri açılır.
+ *
+ * Yerelde gerçek kayıtları görmek için v2/.env.local içine VITE_CANLI_OKU=1 yazılır.
+ * Ayar yalnızca `npm run dev` altında ve localhost'ta geçerlidir; derlenen pakete girmez.
+ * Bağlantı her durumda salt okunurdur ve portal girişi ister.
+ *   ?kaynak=ornek    → örnek veri (yayında da)
+ *   ?kaynak=firebase → test kökü (portal_data_dev), yalnızca yerelde
+ */
+const YAYIN = window.location.hostname === 'gumrukyazilim.github.io'
+const YEREL = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+const istek = new URLSearchParams(window.location.search).get('kaynak')
+const YEREL_CANLI = import.meta.env.DEV && YEREL && import.meta.env.VITE_CANLI_OKU === '1' && !istek
+
+const CANLI = (YAYIN && istek !== 'ornek') || YEREL_CANLI
+const FIREBASE = CANLI || (!YAYIN && istek === 'firebase')
+const KOK = CANLI ? 'portal_data_test' : 'portal_data_dev'
+
+export const KAYNAK_ETIKET = CANLI ? 'Canlı veri' : FIREBASE ? 'Test verisi' : 'Örnek veri'
+
+const TARIFE_URL =
+  'https://script.google.com/macros/s/AKfycbx8h2iVWt7A2bY80edWL5qvrRVPfuQIdtl5hCMM3bvWwkWcJuhB5Gbtm3I-CYIdQzTjkg/exec?action=tarifeGetir'
+
+export type VeriDurumu = OkumaDurumu | { tur: 'yukleniyor' }
+
+export function useAraclar(bugun: Date): VeriDurumu {
+  const [ornek] = useState<VeriDurumu>(() => ({ tur: 'hazir', araclar: FIREBASE ? [] : ornekAraclar(bugun) }))
+  const [durum, setDurum] = useState<VeriDurumu>({ tur: 'yukleniyor' })
+
+  useEffect(() => {
+    if (!FIREBASE) return
+    let birak: (() => void) | undefined
+    let iptal = false
+    import('./firebase-oku')
+      .then((m) => {
+        if (!iptal) birak = m.araclariDinle(KOK, setDurum)
+      })
+      .catch(() => setDurum({ tur: 'hata', mesaj: 'Veri modülü yüklenemedi. Sayfayı yenileyin.' }))
+    return () => {
+      iptal = true
+      birak?.()
+    }
+  }, [])
+
+  return FIREBASE ? durum : ornek
+}
+
+export function useTarife(): { tarifeler: Tarifeler; yedek: boolean } {
+  const [tarifeler, setTarifeler] = useState<Tarifeler | null>(null)
+  useEffect(() => {
+    if (!FIREBASE) return
+    const iptal = new AbortController()
+    fetch(TARIFE_URL, { signal: iptal.signal })
+      .then((r) => r.json())
+      .then((r: { ok?: boolean; tarifeler?: Tarifeler }) => {
+        if (r.ok && r.tarifeler) setTarifeler(r.tarifeler)
+      })
+      .catch(() => {
+        // Tarife alınamazsa yedekle hesaplanır; çekmece bunu ekranda belirtir.
+      })
+    return () => iptal.abort()
+  }, [])
+  return { tarifeler: tarifeler ?? YEDEK_TARIFE, yedek: tarifeler === null }
+}
+
+function gunBasi(): Date {
+  const d = new Date()
+  d.setHours(0, 0, 0, 0)
+  return d
+}
+
+/** Bugünün tarihi; gece yarısı geçince gün sayıları yenilensin diye izlenir. */
+export function useBugun(): Date {
+  const [bugun, setBugun] = useState(gunBasi)
+  useEffect(() => {
+    const t = setInterval(() => {
+      setBugun((eski) => (gunBasi().getTime() === eski.getTime() ? eski : gunBasi()))
+    }, 60_000)
+    return () => clearInterval(t)
+  }, [])
+  return bugun
+}
