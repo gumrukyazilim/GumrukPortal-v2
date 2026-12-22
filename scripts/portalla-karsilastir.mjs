@@ -31,12 +31,14 @@ const kod = [
   parca('window.bkVinUlke = function', 'window.getMenseiFromVIN'),
   parca('window.bkTransferNo = function', '// Transfer satırında kısa banka adı'),
   parca('window.YAKIT_TAHRIK = {', '// GTİP yakıt sınıfıyla çelişiyorsa'),
+  parca('window._cariBedellerGetir = function', '// Verilen borcu açık avanslardan'),
+  `window.kartBakiyesi = function(hList) { ${parca('let totG=0, totT=0;', "let bakiye='';")} return { g: totG, t: totT } }`,
 ].join('\n')
 const portal = vm.createContext({ console })
 portal.window = portal
 vm.runInContext(kod, portal)
 
-const paket = await rolldown({ input: ['arac', 'bicim', 'ardiye', 'kunye'].map((m) => yol(`../src/lib/${m}.ts`)) })
+const paket = await rolldown({ input: ['arac', 'bicim', 'ardiye', 'kunye', 'cari'].map((m) => yol(`../src/lib/${m}.ts`)) })
 const { output } = await paket.generate({ format: 'esm' })
 const yukle = async (ad) => {
   const { writeFileSync, mkdirSync } = await import('node:fs')
@@ -49,6 +51,7 @@ const v2 = await yukle('arac')
 const bicim = await yukle('bicim')
 const ardiye = await yukle('ardiye')
 const kunye = await yukle('kunye')
+const cari = await yukle('cari')
 
 let tohum = 20261221
 const rast = () => ((tohum = (tohum * 1103515245 + 12345) % 2147483648) / 2147483648)
@@ -150,6 +153,27 @@ for (let i = 0; i < 5_000; i++) {
   esit('yakıt', portal.getAracYakitTuru(d).etiket, kunye.yakitTipi(d), d)
   const ozet = (l) => l.map((t) => [t.belgeId, t.tutar, t.tarih, t.not].map((x) => x || '').join('|')).join(' ; ')
   esit('transferler', ozet([...portal.bkTransferTekil(d.transferler)]), ozet(v2.transferleriBul(d)), d.transferler)
+}
+
+// Cari: bakiye ve kullanılmamış ön ödeme, eski ve yeni kayıt biçimiyle
+for (let i = 0; i < 5_000; i++) {
+  const liste = Array.from({ length: 1 + Math.floor(rast() * 8) }, () => ({
+    tarih: gun(300), sasi: sec(['', '', ' ', 'ORNEK1', 'ORNEK2']), tur: sec(['alacak', 'borc']),
+    odendi: sec([undefined, false, true]), isTahsilat: sec([undefined, false, true]),
+    ...sec([
+      { gumrukBedeli: sec([0, 1750, -1750, '1200.5']), tseBedeli: sec([0, 12000, -12000.25]) },
+      { tutar: sec([500, '750.25', 0]), birim: sec([undefined, 'EUR', 'TRY', 'usd']) },
+    ]),
+  }))
+  portal.cariData = { F: liste }
+  const y = cari.cariSatirlari({ F: liste }, [])[0]
+  const b = portal.kartBakiyesi(liste)
+  const a = portal._cariAvansToplam('F')
+  const yuvarla = (n) => (Math.round(n * 100) / 100 || 0)
+  esit('cari €', yuvarla(b.g), yuvarla(y.g), liste)
+  esit('cari ₺', yuvarla(b.t), yuvarla(y.t), liste)
+  esit('ön ödeme €', yuvarla(a.g), yuvarla(y.avans.g), liste)
+  esit('ön ödeme ₺', yuvarla(a.t), yuvarla(y.avans.t), liste)
 }
 
 console.log(`${sayi} karşılaştırma, ${farklar.length} fark`)

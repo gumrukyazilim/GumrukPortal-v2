@@ -1,5 +1,5 @@
 import { gunEkle, tarihYaz } from '@/lib/bicim'
-import type { Arac, GelecekArac, KiymetKaydi } from '@/lib/tipler'
+import type { Arac, CariHareket, FirmaMeta, GelecekArac, KiymetKaydi } from '@/lib/tipler'
 
 // Tamamı uydurma kayıtlar: gerçek firma, şasi veya müşteri bilgisi içermez.
 const FIRMALAR = ['ÖRNEK OTOMOTİV', 'DEMO MOTORS', 'DENEME İTHALAT', 'NUMUNE OTO']
@@ -38,7 +38,7 @@ export function ornekAraclar(bugun: Date): Arac[] {
       // Gerçek kayıtlardaki gibi karışık biçim: kimi sayı, kimi "78.500" metni.
       fatura: i % 2 ? fatura : sayiTR(fatura),
       teslim: i % 6 === 0 ? 'EXW' : 'CIF',
-      ozetBeyan: `ORNEK-OB-${1000 + i}`,
+      ozetBeyan: i % 5 === 3 ? '' : `ORNEK-OB-${1000 + Math.floor(i / 3)}`,
       gonderici: 'ÖRNEK AUTOHAUS GMBH',
       gtip: wmi === 'WAU' ? '870380109000' : '870323199000',
       yakitTuru: wmi === 'WAU' ? 'Elektrikli' : 'Benzin',
@@ -144,4 +144,26 @@ export function ornekGelecek(bugun: Date, araclar: Arac[]): GelecekArac[] {
       ...(i % 2 === 0 && { taslak: true, gondericiEori: 'DE0000000', tseSablon: { 'tse-motorGucu': '150', 'tse-yakitTuru': 'Benzin' } }),
     }
   })
+}
+
+export function ornekCari(bugun: Date, araclar: Arac[]): Record<string, CariHareket[]> {
+  const tarih = (gun: number) => tarihYaz(gunEkle(bugun, -gun))
+  const on = (gun: number, g: number, t: number): CariHareket => ({
+    tarih: tarih(gun), aciklama: 'Tahsilat - Örnek havale', sasi: '', gumrukBedeli: g, tseBedeli: t, tur: 'borc', isTahsilat: true, odendi: false,
+  })
+  return Object.fromEntries(FIRMALAR.map((firma, f) => {
+    const borclar = araclar.filter((d) => d.firma === firma).map((d, i): CariHareket => ({
+      tarih: d.tarih as string, aciklama: `${d.marka} ${d.model}`, sasi: d.sasi, gumrukBedeli: i % 6 === 5 ? 0 : 1_750, tseBedeli: i % 2 ? 12_000 : 0,
+      tur: 'alacak', odendi: f === 3 || i % 3 === 1,
+    }))
+    return [firma, f === 1 ? [on(2, -40_000, 0), ...borclar] : f === 2 ? [{ tarih: tarih(4), aciklama: 'Eski biçim kayıt', tutar: 500, birim: 'USD', tur: 'alacak' }, ...borclar] : borclar]
+  }))
+}
+
+export function ornekFirmalar(yonetici: boolean): { firmaAdlari: string[] | null; firmaMeta: Record<string, FirmaMeta> | null } {
+  if (!yonetici) return { firmaAdlari: null, firmaMeta: null }
+  return {
+    firmaAdlari: [...FIRMALAR, 'ARŞİV ÖRNEĞİ'],
+    firmaMeta: { [FIRMALAR[0]]: { vergiNo: '0000000000' }, [FIRMALAR[3]]: { tcNo: '00000000000' }, 'ARŞİV ÖRNEĞİ': { isArchived: true } },
+  }
 }

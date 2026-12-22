@@ -133,3 +133,28 @@ export interface GelecekArac {
   tseSablon?: Record<string, unknown>
   [alan: string]: unknown
 }
+
+/** Portal `cariData[firma]` satırı. Borç artı, tahsilat eksi tutarla yazılır. */
+export interface CariHareket {
+  tarih?: string
+  aciklama?: string
+  sasi?: string
+  gumrukBedeli?: number | string
+  tseBedeli?: number | string
+  /** Eski kayıt biçimi */
+  tutar?: number | string
+  birim?: string
+  tur?: string
+  odendi?: boolean
+  isTahsilat?: boolean
+  isCikti?: boolean
+  avansKalani?: boolean
+  devirKaydi?: boolean
+}
+
+/** Portal `firmMeta[firma]`; giriş bilgileri bilerek tanımlı değildir ve okunurken atılır. */
+export interface FirmaMeta {
+  vergiNo?: string
+  tcNo?: string
+  isArchived?: boolean
+}

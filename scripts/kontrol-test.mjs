@@ -48,6 +48,11 @@ const YASAK = {
   eval: [`eval(x)`],
   'başka sunucu': [`const a = 'https://baska-sunucu.com/api'`],
   'protokolsüz adres': [`const a = '//baska-sunucu.com/api'`],
+  'gizli düğüm': [`onValue(ref(db, 'gizli_firma'), f)`],
+  'gizli düğüm şablon': [`ref(db, \`gizli_firma/\${x}\`)`],
+  'şifre alanı': [`const x = <p>{meta.sifre}</p>`],
+  'şifre ayrıştırma': [`const { kullaniciAdi: k } = meta`],
+  'şifre köşeli': [`meta['sifre']`],
   axios: [`import axios from 'axios'`],
   'değişken import': [`import(x)`],
 }
@@ -74,4 +79,4 @@ if (hatalar.length) {
   console.error(hatalar.join('\n'))
   process.exit(1)
 }
-console.log(`Kilit sınaması: ${Object.keys(YASAK).length + 3} yazma denemesi yakalandı, ${Object.keys(IZINLI).length} izinli kullanım geçti.`)
+console.log(`Kilit sınaması: ${Object.keys(YASAK).length + 3} yasak deneme yakalandı, ${Object.keys(IZINLI).length} izinli kullanım geçti.`)

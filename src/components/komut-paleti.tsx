@@ -40,7 +40,7 @@ export function KomutPaleti({ acik, onAcik, satirlar, firmalar, sayfalar, onArac
       firmaSonuc: firmalar.filter(uyar).slice(0, 5),
       islemler: [
         ...sayfalar.map((s) => ({
-          id: `sayfa-${s.id}`, ad: `Git: ${s.ad}`, ipucu: s.yakinda ? 'Yakında' : '', ikon: s.ikon,
+          id: `sayfa-${s.id}`, ad: `Git: ${s.ad}`, ipucu: '', ikon: s.ikon,
           is: () => { window.location.hash = sayfaAdresi(s.id) },
         })),
         { id: 'dilekce', ad: 'Yeni Dilekçe', ipucu: 'Mevcut portalda açılır', ikon: FilePlus2,

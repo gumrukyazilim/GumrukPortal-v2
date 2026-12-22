@@ -29,6 +29,10 @@ const YASAK_UYELER = new Set([
   ...YASAK_ADLAR, 'fetch', 'sendBeacon', 'serviceWorker', 'createElement', 'createElementNS', 'innerHTML', 'outerHTML',
   'insertAdjacentHTML', 'write', 'writeln', 'srcdoc', 'submit', 'requestSubmit',
 ])
+/** Firma giriş bilgileri: v2 bu düğümü okumaz, bu alanları hiçbir yerde kullanmaz. */
+const GIZLI_ALANLAR = new Set(['sifre', 'kullaniciAdi', 'bilgeTc', 'gizliFirma'])
+const GIZLI_DUGUM = /gizli_?firma/i
+
 const YASAK_ETIKETLER = new Set(['script', 'iframe', 'img', 'image', 'object', 'embed', 'link', 'video', 'audio', 'source'])
 const YASAK_OZELLIKLER = new Set(['dangerouslySetInnerHTML', 'action', 'formAction', 'srcDoc', 'ping'])
 const GENEL_NESNELER = new Set(['window', 'globalThis', 'self', 'document', 'navigator', 'top', 'parent'])
@@ -102,9 +106,17 @@ export function denetle(kod, dosya) {
     for (const ad of adlar) if (!izinli.includes(ad)) ekle(n, `${modul} içinden "${ad}" yasak`)
   }
 
+  function gizliDenetle(n) {
+    const ad = n.type === 'MemberExpression' ? n.property : ['Property', 'TSPropertySignature'].includes(n.type) ? n.key : null
+    if (ad && GIZLI_ALANLAR.has(ad.name ?? ad.value)) ekle(n, `"${ad.name ?? ad.value}" alanı yasak (firma giriş bilgisi)`)
+    const metin = n.type === 'Literal' ? n.value : n.type === 'TemplateElement' ? n.value.raw : null
+    if (typeof metin === 'string' && GIZLI_DUGUM.test(metin)) ekle(n, 'firma giriş bilgileri düğümü okunamaz')
+  }
+
   function gez(n, ust, anahtar) {
     if (Array.isArray(n)) return n.forEach((x) => gez(x, ust, anahtar))
     if (!n || typeof n.type !== 'string') return
+    gizliDenetle(n)
     switch (n.type) {
       case 'ImportDeclaration':
         modulDenetle(n, n.source.value, n.specifiers.every((s) => s.type === 'ImportSpecifier')

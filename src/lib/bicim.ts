@@ -80,6 +80,18 @@ export function paraYaz(ham: unknown, birim: '€' | '₺', kurus = false): stri
   return `${n.toLocaleString('tr-TR', { minimumFractionDigits: hane, maximumFractionDigits: hane })} ${birim}`
 }
 
+/** Map.groupBy'ın eski tarayıcılarda da çalışan karşılığı. */
+export function grupla<T>(liste: T[], anahtar: (x: T) => string): Map<string, T[]> {
+  const m = new Map<string, T[]>()
+  for (const x of liste) {
+    const k = anahtar(x)
+    const grup = m.get(k)
+    if (grup) grup.push(x)
+    else m.set(k, [x])
+  }
+  return m
+}
+
 /** Arama için: Türkçe harfleri ve i/ı ayrımını yok sayar. */
 export function aramaMetni(s: unknown): string {
   return String(s ?? '')

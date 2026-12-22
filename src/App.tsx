@@ -1,23 +1,29 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { ExternalLink, FilePlus2, Menu, Moon, Search, Sun } from 'lucide-react'
+import { Analiz } from '@/components/analiz'
 import { AracCekmecesi } from '@/components/arac-cekmecesi'
 import { AracTablosu } from '@/components/arac-tablosu'
+import { CariKartlar } from '@/components/cari-kartlar'
+import { FirmaArsivi } from '@/components/firma-arsivi'
 import { FirmaSecimi } from '@/components/firma-secimi'
 import { GelecekAraclar } from '@/components/gelecek-araclar'
 import { Giris } from '@/components/giris'
 import { KiymetListesi } from '@/components/kiymet-listesi'
 import { KomutPaleti } from '@/components/komut-paleti'
 import { KpiKartlari } from '@/components/kpi-kartlari'
+import { OzetBeyan } from '@/components/ozet-beyan'
 import { Rozet } from '@/components/rozet'
 import { SayfaBasligi } from '@/components/sayfa-basligi'
 import { Button } from '@/components/ui/button'
 import { YanMenu, MobilMenu, useMenuDar } from '@/components/yan-menu'
-import { Yakinda } from '@/components/yakinda'
 import { KAYNAK_ETIKET, useAraclar, useBugun, useTarife } from '@/data/kaynak'
 import { filtreKosulu, satirYap, type AracSatiri, type Filtre } from '@/lib/arac'
 import { eslesir, tarihYaz } from '@/lib/bicim'
+import type { CariFiltre } from '@/lib/cari'
+import type { FirmaFiltre } from '@/lib/firma'
 import type { GelecekFiltre } from '@/lib/gelecek'
 import type { KiymetFiltre } from '@/lib/kiymet'
+import type { OzetFiltre } from '@/lib/ozet-beyan'
 import { gorunenSayfalar, sayfaAdresi, useSayfa } from '@/lib/menu'
 import { aracAramaMetni, BOS_SECIM, firmaListesi, PORTAL_URL, TUM_FIRMALAR, type ListeSecimi } from '@/lib/sabitler'
 import { cn } from '@/lib/utils'
@@ -72,6 +78,9 @@ export default function App() {
   const [arama, setArama] = useState('')
   const [kiymetSecim, setKiymetSecim] = useState<ListeSecimi<KiymetFiltre>>(BOS_SECIM)
   const [gelecekSecim, setGelecekSecim] = useState<ListeSecimi<GelecekFiltre>>(BOS_SECIM)
+  const [ozetSecim, setOzetSecim] = useState<ListeSecimi<OzetFiltre>>(BOS_SECIM)
+  const [cariSecim, setCariSecim] = useState<ListeSecimi<CariFiltre>>(BOS_SECIM)
+  const [firmaSecim, setFirmaSecim] = useState<ListeSecimi<FirmaFiltre>>(BOS_SECIM)
   const [paletAcik, setPaletAcik] = useState(false)
   const [seciliId, setSeciliId] = useState<string | null>(null)
   const [cekmeceAcik, setCekmeceAcik] = useState(false)
@@ -174,7 +183,6 @@ export default function App() {
               <Button asChild variant="outline" className="mt-4"><a href={PORTAL_URL}>Mevcut portala dön</a></Button>
             </div>
           )}
-          {veri.tur === 'hazir' && sayfa.yakinda && <Yakinda sayfa={sayfa} />}
           {veri.tur === 'hazir' && sayfa.id === 'kiymet' && (veri.kiymet ? (
             <KiymetListesi
               kayitlar={veri.kiymet} araclar={satirlar} bugun={bugun}
@@ -187,6 +195,19 @@ export default function App() {
               secim={gelecekSecim} onSecim={setGelecekSecim}
             />
           ) : <Yukleniyor ne="Gelecek araçlar" />)}
+          {veri.tur === 'hazir' && sayfa.id === 'ozet-beyan' && (
+            <OzetBeyan araclar={satirlar} bugun={bugun} secim={ozetSecim} onSecim={setOzetSecim} onArac={aracAc} />
+          )}
+          {veri.tur === 'hazir' && sayfa.id === 'cari' && (veri.cari ? (
+            <CariKartlar cari={veri.cari} araclar={satirlar} bugun={bugun} secim={cariSecim} onSecim={setCariSecim} onArac={aracAc} />
+          ) : <Yukleniyor ne="Cari kartlar" />)}
+          {veri.tur === 'hazir' && sayfa.id === 'firma' && (veri.firmaAdlari && veri.firmaMeta && veri.gelecek && veri.gelecekSilinen ? (
+            <FirmaArsivi
+              adlar={veri.firmaAdlari} meta={veri.firmaMeta} gelecek={veri.gelecek} silinen={veri.gelecekSilinen}
+              araclar={satirlar} bugun={bugun} secim={firmaSecim} onSecim={setFirmaSecim} onArac={aracAc}
+            />
+          ) : <Yukleniyor ne="Firmalar" />)}
+          {veri.tur === 'hazir' && sayfa.id === 'analiz' && <Analiz araclar={satirlar} bugun={bugun} tarifeYedek={yedek} />}
           {veri.tur === 'hazir' && sayfa.id === 'gelen' && (
             <div className="grid gap-5">
               <SayfaBasligi baslik="Araç Takip ve Operasyon" alt={`${tarihYaz(bugun)} itibarıyla · salt okunur`}>

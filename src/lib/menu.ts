@@ -13,8 +13,6 @@ interface Ortak {
 }
 export interface Sayfa extends Ortak {
   id: SayfaId
-  /** Henüz taşınmayan ekranlar için: hangi fazda geleceği ve ne işe yarayacağı. */
-  yakinda?: { faz: string; aciklama: string; portalNotu?: string }
 }
 /** Mevcut portala giden kısayol. */
 export interface Kisayol extends Ortak {
@@ -30,30 +28,15 @@ export const MENU: { baslik: string; ogeler: MenuOgesi[] }[] = [
       { id: 'gelen', ad: 'Gelen Araçlar', ikon: Car },
       { id: 'kiymet', ad: 'Kıymet Listesi', ikon: FileSearch },
       { id: 'gelecek', ad: 'Gelecek Araçlar', ikon: Ship, yonetici: true },
-      {
-        id: 'ozet-beyan', ad: 'Özet Beyan Gruplama', ikon: Layers,
-        yakinda: {
-          faz: '1D', aciklama: 'Aynı özet beyanla gelen araçlar burada tek grup altında görünecek.',
-          portalNotu: 'Bu yeni bir ekran; şimdilik özet beyan numarasına mevcut portaldaki araç kaydından bakabilirsiniz.',
-        },
-      },
+      { id: 'ozet-beyan', ad: 'Özet Beyan Gruplama', ikon: Layers },
     ],
   },
   {
     baslik: 'Finans & Kurumsal',
     ogeler: [
-      {
-        id: 'cari', ad: 'Cari Kartlar', ikon: Wallet, yonetici: true,
-        yakinda: { faz: '1D', aciklama: 'Firmaların cari hareketleri ve bakiyeleri burada görünecek.' },
-      },
-      {
-        id: 'firma', ad: 'Firma Arşivi', ikon: Building2, yonetici: true,
-        yakinda: { faz: '1D', aciklama: 'Firma bilgileri ve firmaların geçmiş araçları burada görünecek.' },
-      },
-      {
-        id: 'analiz', ad: 'Analiz', ikon: ChartColumn,
-        yakinda: { faz: '1D', aciklama: 'Dönemlere göre araç, ardiye ve vergi grafikleri burada görünecek.' },
-      },
+      { id: 'cari', ad: 'Cari Kartlar', ikon: Wallet, yonetici: true },
+      { id: 'firma', ad: 'Firma Arşivi', ikon: Building2, yonetici: true },
+      { id: 'analiz', ad: 'Analiz', ikon: ChartColumn },
     ],
   },
   {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { YEDEK_TARIFE, type Tarifeler } from '@/lib/ardiye'
 import type { OkumaDurumu } from './firebase-oku'
-import { ornekAraclar, ornekGelecek, ornekKiymet } from './ornek'
+import { ornekAraclar, ornekCari, ornekFirmalar, ornekGelecek, ornekKiymet } from './ornek'
 
 /**
  * Canlı adreste gerçek veri, diğer her yerde örnek veri açılır.
@@ -37,6 +37,7 @@ export function useAraclar(bugun: Date): VeriDurumu {
     return {
       tur: 'hazir', araclar, yonetici, kiymet: ornekKiymet(araclar),
       gelecek: yonetici ? ornekGelecek(bugun, araclar) : null, gelecekSilinen: yonetici ? {} : null,
+      cari: yonetici ? ornekCari(bugun, araclar) : null, ...ornekFirmalar(yonetici),
     }
   })
   const [durum, setDurum] = useState<VeriDurumu>({ tur: 'yukleniyor' })

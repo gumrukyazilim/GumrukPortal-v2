@@ -53,10 +53,9 @@ function Ipucu({ metin, etkin, children }: { metin: string; etkin: boolean; chil
 
 function Oge({ oge, secili, dar, onGit }: { oge: MenuOgesi; secili: boolean; dar: boolean; onGit?: () => void }) {
   const dis = 'dis' in oge
-  const yakinda = !dis && oge.yakinda !== undefined
   const Ikon = oge.ikon
   return (
-    <Ipucu etkin={dar} metin={dis ? `${oge.ad} · mevcut portal` : yakinda ? `${oge.ad} · yakında` : oge.ad}>
+    <Ipucu etkin={dar} metin={dis ? `${oge.ad} · mevcut portal` : oge.ad}>
       <a
         href={dis ? PORTAL_URL : sayfaAdresi(oge.id as SayfaId)}
         {...(dis && { target: '_blank', rel: 'noopener noreferrer' })}
@@ -73,7 +72,6 @@ function Oge({ oge, secili, dar, onGit }: { oge: MenuOgesi; secili: boolean; dar
         <Ikon className={cn('size-4 shrink-0', secili && 'text-primary')} aria-hidden />
         <span className={dar ? 'sr-only' : 'min-w-0 truncate'}>{oge.ad}</span>
         {!dar && dis && <ExternalLink className="ml-auto size-3.5 shrink-0 opacity-60" aria-hidden />}
-        {!dar && yakinda && <span className="ml-auto shrink-0 text-[11px] font-normal opacity-80">Yakında</span>}
         {dis && <span className="sr-only">(yeni sekmede açılır)</span>}
       </a>
     </Ipucu>

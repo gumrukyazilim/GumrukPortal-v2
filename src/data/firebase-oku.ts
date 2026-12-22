@@ -4,7 +4,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from 'firebase/auth'
 import { get, getDatabase, onValue, ref } from 'firebase/database'
-import type { Arac, GelecekArac, KiymetKaydi } from '@/lib/tipler'
+import type { Arac, CariHareket, FirmaMeta, GelecekArac, KiymetKaydi } from '@/lib/tipler'
 
 const app = initializeApp({
   // Web apiKey gizli değildir; erişimi Firebase güvenlik kuralları sınırlar.
@@ -29,6 +29,9 @@ export interface EkListeler {
   /** Yalnızca yönetici hesabında okunur. */
   gelecek: GelecekArac[] | null
   gelecekSilinen: Record<string, unknown> | null
+  cari: Record<string, CariHareket[]> | null
+  firmaAdlari: string[] | null
+  firmaMeta: Record<string, FirmaMeta> | null
 }
 
 interface Profil {
@@ -60,7 +63,9 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
       const yonetici = profil.role === 'admin'
       let araclar: Arac[] | null = null
       let hata = false
-      const ek: EkListeler = { kiymet: null, gelecek: null, gelecekSilinen: null }
+      const ek: EkListeler = {
+        kiymet: null, gelecek: null, gelecekSilinen: null, cari: null, firmaAdlari: null, firmaMeta: null,
+      }
       const dinle = (yol: string, al: (ham: unknown) => void) =>
         dinlemeler.push(onValue(
           ref(db, `${kok}/${yol}`),
@@ -79,6 +84,15 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
       if (yonetici) {
         dinle('gelecekData', (ham) => { ek.gelecek = liste<GelecekArac>(ham) })
         dinle('gelecekSilinen', (ham) => { ek.gelecekSilinen = (ham ?? {}) as Record<string, unknown> })
+        dinle('cariData', (ham) => {
+          ek.cari = Object.fromEntries(Object.entries(ham ?? {}).map(([firma, l]) => [firma, liste<CariHareket>(l)]))
+        })
+        dinle('firmNames', (ham) => { ek.firmaAdlari = liste<string>(ham) })
+        // Yalnızca bu üç alan alınır; kayıtta başka bir şey (ör. giriş bilgisi) kalmışsa ekrana ulaşmaz.
+        dinle('firmMeta', (ham) => {
+          ek.firmaMeta = Object.fromEntries(Object.entries((ham ?? {}) as Record<string, FirmaMeta | null>)
+            .map(([firma, m]) => [firma, { vergiNo: m?.vergiNo, tcNo: m?.tcNo, isArchived: m?.isArchived }]))
+        })
       }
     } catch (hata) {
       if (benim === sira) bildir({ tur: 'hata', mesaj: hata instanceof Error ? hata.message : String(hata) })
