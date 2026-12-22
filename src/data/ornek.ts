@@ -69,6 +69,11 @@ export function ornekAraclar(bugun: Date): Arac[] {
         faturaNo: `ORNEK-F-${i}`, faturaTarih: once(gun + 8),
       })
     }
+    if (gun > 15) {
+      const kimlik = (n: number) => `ORNEK_DOSYA_KIMLIGI_${1000 + i * 20 + n}`
+      d.evrakAjani = { [kimlik(0)]: { ad: 'ornek-fatura.pdf', tur: 'fatura' } }
+      d.taranmisEvraklar = Object.fromEntries(Array.from({ length: i % 2 ? 4 : 12 }, (_, n) => [kimlik(n), String(1_790_000_000_000 + n)]))
+    }
     if (gun > 50) d.navlunTutar = '1500'
     if (tse > 0) d.tseBasvuruNo = `ORNEK-${2000 + i}`
     if (tse === 2) {

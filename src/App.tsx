@@ -19,6 +19,7 @@ import { YanMenu, MobilMenu, useMenuDar } from '@/components/yan-menu'
 import { KAYNAK_ETIKET, useAraclar, useBugun, useTarife } from '@/data/kaynak'
 import { filtreKosulu, satirYap, type AracSatiri, type Filtre } from '@/lib/arac'
 import { eslesir, tarihYaz } from '@/lib/bicim'
+import { acikTarife } from '@/lib/ardiye'
 import type { CariFiltre } from '@/lib/cari'
 import type { FirmaFiltre } from '@/lib/firma'
 import type { GelecekFiltre } from '@/lib/gelecek'
@@ -242,7 +243,10 @@ export default function App() {
       <AracCekmecesi
         satir={satirlar.find((s) => s.id === seciliId) ?? null}
         acik={cekmeceAcik}
+        yonetici={yonetici === true}
+        tarife={acikTarife(tarifeler, bugun.getFullYear())}
         tarifeYedek={yedek}
+        bugun={bugun}
         onKapat={() => setCekmeceAcik(false)}
       />
       <KomutPaleti

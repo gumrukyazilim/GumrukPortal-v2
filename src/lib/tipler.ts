@@ -95,6 +95,11 @@ export interface Arac {
   ulmRaporNo?: string
   ulmTarih?: string
   evrakLink?: string
+  /** Drive dosya kimliği → son değişiklik zamanı */
+  taranmisEvraklar?: Record<string, string>
+  /** Drive dosya kimliği → evrak ajanının okuduğu bilgi */
+  evrakAjani?: Record<string, { ad?: string; tur?: string } | null>
+  tsePaket?: { apmUrl?: string; egzozUrl?: string; ulmUrl?: string; tutanakUrl?: string }
   tseEgzozPdfUrl?: string
   tseRaporPdfUrl?: string
   ulmPdfUrl?: string

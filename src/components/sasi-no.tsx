@@ -1,34 +1,16 @@
-import { useEffect, useState } from 'react'
 import { Check, Copy, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { sasiTemizle } from '@/lib/bicim'
+import { useKopyala } from '@/lib/kopyala'
 import { cn } from '@/lib/utils'
-
-type Sonuc = 'bos' | 'tamam' | 'hata'
 
 /** Şasi no: ilk 11 hane yumuşak, son 6 hane kalın; yanında kopyalama düğmesi. */
 export function SasiNo({ sasi, className }: { sasi?: string; className?: string }) {
-  const [sonuc, setSonuc] = useState<Sonuc>('bos')
-
-  useEffect(() => {
-    if (sonuc === 'bos') return
-    const t = setTimeout(() => setSonuc('bos'), 1500)
-    return () => clearTimeout(t)
-  }, [sonuc])
-
+  const [sonuc, kopyala] = useKopyala()
   if (!sasi) return <span className="text-muted-foreground">—</span>
 
   const temiz = sasiTemizle(sasi)
   const tam = temiz.length === 17
-
-  async function kopyala() {
-    try {
-      await navigator.clipboard.writeText(temiz)
-      setSonuc('tamam')
-    } catch {
-      setSonuc('hata')
-    }
-  }
 
   const Ikon = sonuc === 'tamam' ? Check : sonuc === 'hata' ? X : Copy
   const ipucu = !tam
@@ -58,7 +40,7 @@ export function SasiNo({ sasi, className }: { sasi?: string; className?: string 
           variant="ghost"
           size="icon-xs"
           disabled={!tam}
-          onClick={kopyala}
+          onClick={() => kopyala(temiz)}
           aria-label={tam ? `${temiz} şasi numarasını kopyala` : ipucu}
           className="text-muted-foreground"
         >

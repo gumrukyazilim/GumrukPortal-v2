@@ -1,15 +1,22 @@
 import { useState } from 'react'
-import { Check, ExternalLink, FolderOpen, Minus } from 'lucide-react'
+import { Check, ExternalLink, FolderOpen, MessageCircle, Minus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { KADEME_ARALIK, sicramayaKalan } from '@/lib/ardiye'
+import { KADEME_ARALIK, sicramayaKalan, type AcikTarife } from '@/lib/ardiye'
 import { evrakDurumlari, transferleriBul, type AracSatiri } from '@/lib/arac'
-import { guvenliLink, kiymetGoster, paraYaz, sayiOku, tarihGoster } from '@/lib/bicim'
+import { guvenliLink, kiymetGoster, paraYaz, sasiTemizle, sayiOku, tarihGoster } from '@/lib/bicim'
+import { durumMesaji, whatsappAdresi } from '@/lib/durum-mesaji'
+import { evrakDosyalari } from '@/lib/evrak-dosyalari'
+import { useKopyala } from '@/lib/kopyala'
 import { girisGumrugu, menseUlke, yakitTipi } from '@/lib/kunye'
 import { KADEME_TON, kalanGunMetni, kalanGunTonu, kiymetSuresiMetni } from '@/lib/renk'
+import { PORTAL_URL } from '@/lib/sabitler'
 import type { Arac, Transfer } from '@/lib/tipler'
+import { ArdiyeOzeti } from './ardiye-ozeti'
 import { Bolum, Satir } from './detay'
+import { EvrakGalerisi } from './evrak-galerisi'
+import { KopyalaDugmesi } from './kopyala-dugmesi'
 import { DurumRozeti, KademeCubugu, Rozet, TseRozeti } from './rozet'
 import { SasiNo } from './sasi-no'
 
@@ -56,10 +63,12 @@ const BELGELER = [
 
 interface SekmeProps {
   satir: AracSatiri
+  tarife: AcikTarife
   tarifeYedek: boolean
+  bugun: Date
 }
 
-function GenelSekmesi({ satir, tarifeYedek }: SekmeProps) {
+function GenelSekmesi({ satir, tarife, tarifeYedek, bugun }: SekmeProps) {
   const d = satir.arac
   const sicrama = satir.gecenGun === null ? null : sicramayaKalan(satir.gecenGun)
   const k = satir.kiymetSuresi
@@ -81,6 +90,7 @@ function GenelSekmesi({ satir, tarifeYedek }: SekmeProps) {
             </div>
           </div>
           {tarifeYedek && <p className="mt-2 text-xs text-muted-foreground">Koddaki 2026 yedek tarifesiyle hesaplandı.</p>}
+          <ArdiyeOzeti satir={satir} tarife={tarife} tarifeYedek={tarifeYedek} bugun={bugun} />
         </Bolum>
       )}
 
@@ -215,6 +225,7 @@ function BeyannameSekmesi({ satir }: SekmeProps) {
 function EvrakSekmesi({ satir }: SekmeProps) {
   const d = satir.arac
   const evrakLink = guvenliLink(d.evrakLink)
+  const dosyalar = evrakDosyalari(d)
   const belgeler = BELGELER.flatMap(([k, ad]) => {
     const link = guvenliLink(d[k])
     return link ? [{ ad, link }] : []
@@ -269,10 +280,52 @@ function EvrakSekmesi({ satir }: SekmeProps) {
         </Button>
       </Bolum>
 
+      <Bolum baslik={`Taranmış evraklar${dosyalar.length ? ` (${dosyalar.length})` : ''}`}>
+        <EvrakGalerisi dosyalar={dosyalar} />
+      </Bolum>
+
       <Bolum baslik="Not">
         <p className={d.not ? 'whitespace-pre-wrap' : 'text-muted-foreground'}>{d.not || 'Not eklenmemiş.'}</p>
       </Bolum>
     </>
+  )
+}
+
+/** Müşteriye giden durum mesajı: WhatsApp'ta alıcı seçilir ya da metin kopyalanır. */
+function DurumPaylas({ satir }: { satir: AracSatiri }) {
+  const metin = durumMesaji(satir)
+  return (
+    <div className="mt-3 flex flex-wrap gap-2">
+      <Button asChild size="sm">
+        <a href={whatsappAdresi(metin)} target="_blank" rel="noopener noreferrer" title="Mesaj hazır açılır; alıcıyı siz seçersiniz">
+          <MessageCircle /> WhatsApp'ta Paylaş
+        </a>
+      </Button>
+      <KopyalaDugmesi metin={metin} ad="Mesajı kopyala" />
+    </div>
+  )
+}
+
+const KISAYOLLAR = ['TSE Başvuru', "4'lü Paket", 'Dilekçe']
+
+/** Portal adresten araç açamadığı için şasi no panoya alınır; portalda aramaya yapıştırılır. */
+function PortalKisayollari({ sasi }: { sasi?: string }) {
+  const [sonuc, kopyala] = useKopyala()
+  return (
+    <div className="border-t px-5 py-3">
+      <div className="grid grid-cols-3 gap-2">
+        {KISAYOLLAR.map((ad) => (
+          <Button key={ad} asChild variant="outline" size="sm">
+            <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" onClick={() => { if (sasi) void kopyala(sasiTemizle(sasi)) }}>
+              {ad} <ExternalLink />
+            </a>
+          </Button>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground" role="status">
+        {sonuc === 'tamam' ? 'Şasi no kopyalandı.' : sonuc === 'hata' ? 'Şasi no kopyalanamadı.' : 'Mevcut portal açılır, şasi no panoya kopyalanır.'}
+      </p>
+    </div>
   )
 }
 
@@ -285,11 +338,15 @@ const SEKMELER = [
 interface Props {
   satir: AracSatiri | null
   acik: boolean
+  /** WhatsApp ve portal işlemleri mevcut portalda da yalnızca yöneticiye açıktır. */
+  yonetici: boolean
+  tarife: AcikTarife
   tarifeYedek: boolean
+  bugun: Date
   onKapat: () => void
 }
 
-export function AracCekmecesi({ satir, acik, tarifeYedek, onKapat }: Props) {
+export function AracCekmecesi({ satir, acik, yonetici, tarife, tarifeYedek, bugun, onKapat }: Props) {
   // Seçili sekme araçlar arasında gezerken korunur.
   const [sekme, setSekme] = useState(SEKMELER[0].id)
   const d = satir?.arac
@@ -308,6 +365,7 @@ export function AracCekmecesi({ satir, acik, tarifeYedek, onKapat }: Props) {
                 <DurumRozeti satir={satir} />
                 {satir.yaklasanTescil && <Rozet ton="turuncu">Tescil sınırı yaklaşıyor</Rozet>}
               </div>
+              {yonetici && <DurumPaylas key={satir.id} satir={satir} />}
             </SheetHeader>
             <div className="border-b px-5 pb-3">
               <TabsList className="w-full">
@@ -321,9 +379,10 @@ export function AracCekmecesi({ satir, acik, tarifeYedek, onKapat }: Props) {
             {SEKMELER.map(({ id, Icerik }) => (
               // Araç değişince sekme baştan kaydırılsın.
               <TabsContent key={`${satir.id}-${id}`} value={id} className="min-h-0 overflow-y-auto">
-                <Icerik satir={satir} tarifeYedek={tarifeYedek} />
+                <Icerik satir={satir} tarife={tarife} tarifeYedek={tarifeYedek} bugun={bugun} />
               </TabsContent>
             ))}
+            {yonetici && <PortalKisayollari sasi={d.sasi} />}
           </Tabs>
         )}
       </SheetContent>

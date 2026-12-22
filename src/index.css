@@ -128,3 +128,24 @@
     @apply font-sans;
     }
 }
+
+/* Yazdırırken yalnızca özet metni çıkar; koyu temada da siyah yazı, beyaz zemin. */
+.yazdirma-alani {
+  display: none;
+}
+@media print {
+  :is(html, body):has(.yazdirma-alani) {
+    background: #fff !important;
+  }
+  body:has(> .yazdirma-alani) > :not(.yazdirma-alani) {
+    display: none !important;
+  }
+  .yazdirma-alani {
+    display: block;
+    padding: 1cm;
+    background: #fff;
+    color: #000;
+    font: 12pt/1.6 system-ui, sans-serif;
+    white-space: pre-wrap;
+  }
+}

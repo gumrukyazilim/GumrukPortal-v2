@@ -17,9 +17,14 @@ const OKUMA = [{ dosya: 'data/kaynak.ts', yol: /^\/macros\/s\/[\w-]+\/exec$/, ac
 const SUNUCULAR = [
   'gumrukyazilim.github.io', // mevcut portala bağlantı
   'example.com', // örnek veri
+  'api.whatsapp.com', // WhatsApp'ta paylaş bağlantısı
+  'drive.google.com', // evrak önizlemesi ve bağlantısı
   'gumruk-portal-default-rtdb.europe-west1.firebasedatabase.app', // yalnız Firebase SDK ayarı
 ]
 const VERITABANI = 'https://gumruk-portal-default-rtdb.europe-west1.firebasedatabase.app'
+
+/** <img> yalnızca bu dosyada ve yalnızca Drive önizleme adresiyle kullanılabilir. */
+const RESIM = { dosya: 'components/evrak-galerisi.tsx', bas: 'https://drive.google.com/thumbnail?id=' }
 
 const YASAK_ADLAR = new Set([
   'XMLHttpRequest', 'WebSocket', 'WebTransport', 'EventSource', 'RTCPeerConnection', 'Worker', 'SharedWorker',
@@ -96,6 +101,15 @@ export function denetle(kod, dosya) {
     izinliFetch.add(n.callee)
   }
 
+  /** Adresin sabit başlangıcı yazılı olmalı; {...yayma} ve srcSet geçmez. */
+  function resimUygun(n) {
+    if (n.name.name !== 'img' || dosya !== RESIM.dosya) return false
+    if (n.attributes.some((a) => a.type !== 'JSXAttribute' || a.name.name === 'srcSet')) return false
+    const src = n.attributes.find((a) => a.name.name === 'src')?.value
+    const sablon = src?.type === 'JSXExpressionContainer' ? src.expression : null
+    return sablon?.type === 'TemplateLiteral' && sablon.quasis[0].value.cooked === RESIM.bas
+  }
+
   function modulDenetle(n, modul, adlar) {
     if (/^(https?:)?\/\//.test(modul)) return ekle(n, `uzak modül yasak: ${modul}`)
     if (/^(axios|ky|got|superagent|jquery|node-fetch|undici|firebase-admin|@firebase\/)/.test(modul)) return ekle(n, `modül yasak: ${modul}`)
@@ -153,7 +167,7 @@ export function denetle(kod, dosya) {
         for (const p of n.properties) if (YASAK_UYELER.has(p.key?.name ?? p.key?.value)) ekle(p, `"${p.key.name ?? p.key.value}" yasak`)
         break
       case 'JSXOpeningElement':
-        if (YASAK_ETIKETLER.has(n.name.name)) ekle(n, `<${n.name.name}> yasak (adresi istek gönderir)`)
+        if (YASAK_ETIKETLER.has(n.name.name) && !resimUygun(n)) ekle(n, `<${n.name.name}> yasak (adresi istek gönderir)`)
         break
       case 'JSXAttribute':
         if (YASAK_OZELLIKLER.has(n.name.name)) ekle(n, `"${n.name.name}" özelliği yasak`)

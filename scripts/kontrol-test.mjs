@@ -4,6 +4,8 @@ import { denetle, htmlDenetle } from './kontrol.mjs'
 
 const K = 'data/kaynak.ts'
 const GAS = 'https://script.google.com/macros/s/ORNEK_kimlik-1/exec'
+const G = 'components/evrak-galerisi.tsx'
+const ONIZLEME = 'https://drive.google.com/thumbnail?id='
 const OKU = `const U = '${GAS}?action=tarifeGetir'\n`
 
 const YASAK = {
@@ -45,6 +47,11 @@ const YASAK = {
   'form action': [`const x = <form action={y} />`],
   iframe: [`const x = <iframe src={y} />`],
   img: [`const x = <img src={y} />`],
+  'galeride serbest img': [`const x = <img src={y} />`, G],
+  'galeride başka adres': [`const x = <img src={\`https://drive.google.com/uc?id=\${y}\`} />`, G],
+  'galeride yayma': [`const x = <img {...y} src={\`${ONIZLEME}\${id}\`} />`, G],
+  'galeride srcSet': [`const x = <img srcSet={y} src={\`${ONIZLEME}\${id}\`} />`, G],
+  'önizleme başka dosyada': [`const x = <img src={\`${ONIZLEME}\${id}\`} />`],
   eval: [`eval(x)`],
   'başka sunucu': [`const a = 'https://baska-sunucu.com/api'`],
   'protokolsüz adres': [`const a = '//baska-sunucu.com/api'`],
@@ -61,6 +68,8 @@ const IZINLI = {
   'tarife okuma + iptal': [`${OKU}fetch(U, { signal: iptal.signal })`, K],
   'firebase okuma': [`import { get, getDatabase, onValue, ref } from 'firebase/database'`],
   'veriden bağlantı': [`const x = <a href={evrakLink}>Klasör</a>`],
+  'galeri önizlemesi': [`const x = <img src={\`${ONIZLEME}\${id}&sz=w300\`} alt="" />`, G],
+  'whatsapp bağlantısı': [`const x = <a href={\`https://api.whatsapp.com/send?text=\${m}\`}>Paylaş</a>`],
   'form onSubmit': [`const x = <form onSubmit={gonder} />`],
   'portal bağlantısı': [`window.open('https://gumrukyazilim.github.io/GumrukPortal/')`],
 }

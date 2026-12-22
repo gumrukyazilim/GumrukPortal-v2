@@ -31,6 +31,8 @@ const kod = [
   parca('window.bkVinUlke = function', 'window.getMenseiFromVIN'),
   parca('window.bkTransferNo = function', '// Transfer satırında kısa banka adı'),
   parca('window.YAKIT_TAHRIK = {', '// GTİP yakıt sınıfıyla çelişiyorsa'),
+  parca('window.sendWhatsApp = function', 'window.openExcelModal='),
+  parca('window.ardiyeVeriHazirla = function', "// Şablon HTML'i: tam yatay A4"),
   parca('window._cariBedellerGetir = function', '// Verilen borcu açık avanslardan'),
   `window.kartBakiyesi = function(hList) { ${parca('let totG=0, totT=0;', "let bakiye='';")} return { g: totG, t: totT } }`,
 ].join('\n')
@@ -38,7 +40,7 @@ const portal = vm.createContext({ console })
 portal.window = portal
 vm.runInContext(kod, portal)
 
-const paket = await rolldown({ input: ['arac', 'bicim', 'ardiye', 'kunye', 'cari'].map((m) => yol(`../src/lib/${m}.ts`)) })
+const paket = await rolldown({ input: ['arac', 'bicim', 'ardiye', 'kunye', 'cari', 'durum-mesaji'].map((m) => yol(`../src/lib/${m}.ts`)) })
 const { output } = await paket.generate({ format: 'esm' })
 const yukle = async (ad) => {
   const { writeFileSync, mkdirSync } = await import('node:fs')
@@ -52,6 +54,7 @@ const bicim = await yukle('bicim')
 const ardiye = await yukle('ardiye')
 const kunye = await yukle('kunye')
 const cari = await yukle('cari')
+const mesaj = await yukle('durum-mesaji')
 
 let tohum = 20261221
 const rast = () => ((tohum = (tohum * 1103515245 + 12345) % 2147483648) / 2147483648)
@@ -174,6 +177,32 @@ for (let i = 0; i < 5_000; i++) {
   esit('cari ₺', yuvarla(b.t), yuvarla(y.t), liste)
   esit('ön ödeme €', yuvarla(a.g), yuvarla(y.avans.g), liste)
   esit('ön ödeme ₺', yuvarla(a.t), yuvarla(y.avans.t), liste)
+}
+
+// WhatsApp mesajı: evraklar elle işaretliyken portalın metniyle harfi harfine aynı olmalı
+portal.FIRMA_WHATSAPP = { 'ÖRNEK OTOMOTİV': '900000000000' }
+portal.open = (u) => { portal.sonAdres = u }
+for (let i = 0; i < 2_000; i++) {
+  const evrakler = Object.fromEntries(['ATR', 'COC', 'COO', 'EORI', 'ART44', 'ONAY', 'IMEI', 'T_ID'].map((t) => [t, rast() < 0.7]))
+  evrakler.TSE = sec([0, 1, 2, true, '1', undefined])
+  const d = {
+    firma: 'ÖRNEK OTOMOTİV', marka: sec(['BMW', 'LAND ROVER', '']), model: sec(['X5 40D', undefined]), yil: sec(['2026', 2025, '']),
+    sasi: sec(['WBA1', 'SAL1', '1FA1', 'JTM1', '']), tarih: sec(['01.12.2026', '']), beyanname: sec(['', '26341200IM000001']),
+    evrak: sec(['Açık', '']), evrakler, evraklerManuel: { T_ID: true },
+  }
+  portal.declarationsData = [d]
+  portal.sendWhatsApp(0, 'decl')
+  const eski = decodeURIComponent(portal.sonAdres.split('?text=')[1])
+  esit('whatsapp', eski, mesaj.durumMesaji(v2.satirYap(d, 0, ardiye.YEDEK_TARIFE, bugun)), d)
+}
+
+// Ardiye kırılımı
+for (let g = 1; g <= 200; g++) {
+  const gelis = new Date(bugun)
+  gelis.setDate(gelis.getDate() - g + 1)
+  const v = portal.ardiyeVeriHazirla([{ tarih: bicim.tarihYaz(gelis) }], bugun, { acik: [145, 725, 1160, 1450] })
+  const ozet = (l) => l.filter((b) => b.gun > 0).map((b) => [b.gun, b.birim, b.tutar].join('x')).join()
+  esit('ardiye kırılımı', ozet(v.bantlar), ozet(ardiye.ardiyeKirilimi(g, [145, 725, 1160, 1450])), g)
 }
 
 console.log(`${sayi} karşılaştırma, ${farklar.length} fark`)
