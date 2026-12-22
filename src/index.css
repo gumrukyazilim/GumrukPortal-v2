@@ -137,6 +137,11 @@
   :is(html, body):has(.yazdirma-alani) {
     background: #fff !important;
   }
+  /* Açık çekmece, kaydırma çubuğu kadar sağ boşluk bırakır; tabloyu daraltmasın. */
+  html body:has(> .yazdirma-alani) {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
   body:has(> .yazdirma-alani) > :not(.yazdirma-alani) {
     display: none !important;
   }

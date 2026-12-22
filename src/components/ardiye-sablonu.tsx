@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { ArdiyeVerisi } from '../lib/ardiye'
 
-// Portaldaki resmî ardiye tablosunun (ardiyeSablonHtml) aynısı; yalnızca sayfa dikey A4'tür.
+// Portaldaki resmî ardiye tablosunun (ardiyeSablonHtml) aynısı: yatay A4, 12/15 mm kenar.
 // Metin ve hücre düzeni `npm run karsilastir` ile portalın ürettiği tabloya karşı sınanır.
 const HUCRE: CSSProperties = {
   border: '1px solid #000', padding: '0 5px', height: 20, fontSize: 13, fontWeight: 700, lineHeight: 1.1,
@@ -42,7 +42,7 @@ const Bos = () => <td style={HUCRE} />
 
 export function ArdiyeSablonu({ v }: { v: ArdiyeVerisi }) {
   return (
-    <div style={{ fontFamily: "Calibri,Carlito,'Segoe UI',Arial,sans-serif", padding: '12mm', color: '#000', background: '#fff' }}>
+    <div style={{ fontFamily: "Calibri,Carlito,'Segoe UI',Arial,sans-serif", padding: '12mm 15mm', color: '#000', background: '#fff' }}>
       <div style={{ width: '82.34%', boxSizing: 'border-box', border: '1px solid #000', height: 20, padding: '0 3px', fontFamily: 'Arial,Helvetica,sans-serif', fontSize: 14, fontWeight: 700, lineHeight: '18px' }}>
         ARDİYE ÜCRETİ HESAPLAMA TABLOSU
       </div>

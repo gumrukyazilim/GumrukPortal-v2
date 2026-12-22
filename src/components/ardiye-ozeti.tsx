@@ -53,7 +53,7 @@ export function ArdiyeOzeti({ satir, tarifeler, tarifeYedek, bugun, vergiNo }: {
       </div>
       {yazdir && createPortal(
         <div className="yazdirma-alani">
-          <style>{'@page { size: A4 portrait; margin: 0 }'}</style>
+          <style>{'@page { size: A4 landscape; margin: 0 }'}</style>
           <ArdiyeSablonu v={veri} />
         </div>,
         document.body,
