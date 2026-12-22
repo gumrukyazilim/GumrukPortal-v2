@@ -5,6 +5,7 @@ import {
 } from '@/components/ui/command'
 import { FILTRELER, type AracSatiri, type Filtre } from '@/lib/arac'
 import { eslesir } from '@/lib/bicim'
+import { sayfaAdresi, type Sayfa } from '@/lib/menu'
 import { aracAramaMetni, PORTAL_URL } from '@/lib/sabitler'
 
 interface Props {
@@ -12,13 +13,14 @@ interface Props {
   onAcik: (a: boolean) => void
   satirlar: AracSatiri[]
   firmalar: string[]
+  sayfalar: Sayfa[]
   onArac: (s: AracSatiri) => void
   onFirma: (f: string) => void
   onFiltre: (f: Filtre) => void
   onTema: () => void
 }
 
-export function KomutPaleti({ acik, onAcik, satirlar, firmalar, onArac, onFirma, onFiltre, onTema }: Props) {
+export function KomutPaleti({ acik, onAcik, satirlar, firmalar, sayfalar, onArac, onFirma, onFiltre, onTema }: Props) {
   const [sorgu, setSorgu] = useState('')
 
   const kapat = () => {
@@ -37,6 +39,10 @@ export function KomutPaleti({ acik, onAcik, satirlar, firmalar, onArac, onFirma,
       araclar: sorgu.trim() ? satirlar.filter((s) => uyar(aracAramaMetni(s))).slice(0, 8) : [],
       firmaSonuc: firmalar.filter(uyar).slice(0, 5),
       islemler: [
+        ...sayfalar.map((s) => ({
+          id: `sayfa-${s.id}`, ad: `Git: ${s.ad}`, ipucu: s.yakinda ? 'Yakında' : '', ikon: s.ikon,
+          is: () => { window.location.hash = sayfaAdresi(s.id) },
+        })),
         { id: 'dilekce', ad: 'Yeni Dilekçe', ipucu: 'Mevcut portalda açılır', ikon: FilePlus2,
           is: () => { window.open(PORTAL_URL, '_blank', 'noopener') } },
         { id: 'tema', ad: 'Temayı değiştir', ipucu: '', ikon: SunMoon, is: onTema },
@@ -45,7 +51,7 @@ export function KomutPaleti({ acik, onAcik, satirlar, firmalar, onArac, onFirma,
         })),
       ].filter((i) => uyar(i.ad)),
     }
-  }, [sorgu, satirlar, firmalar, onFiltre, onTema])
+  }, [sorgu, satirlar, firmalar, sayfalar, onFiltre, onTema])
 
   return (
     <CommandDialog

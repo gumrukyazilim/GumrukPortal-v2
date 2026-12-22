@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { ExternalLink, FilePlus2, Moon, Search, Sun } from 'lucide-react'
+import { ExternalLink, FilePlus2, Menu, Moon, Search, Sun } from 'lucide-react'
 import { AracCekmecesi } from '@/components/arac-cekmecesi'
 import { AracTablosu } from '@/components/arac-tablosu'
 import { Giris } from '@/components/giris'
@@ -7,11 +7,15 @@ import { KomutPaleti } from '@/components/komut-paleti'
 import { KpiKartlari } from '@/components/kpi-kartlari'
 import { Rozet } from '@/components/rozet'
 import { Button } from '@/components/ui/button'
+import { YanMenu, MobilMenu, useMenuDar } from '@/components/yan-menu'
+import { Yakinda } from '@/components/yakinda'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { KAYNAK_ETIKET, useAraclar, useBugun, useTarife } from '@/data/kaynak'
 import { filtreKosulu, satirYap, type AracSatiri, type Filtre } from '@/lib/arac'
 import { eslesir, tarihYaz } from '@/lib/bicim'
+import { gorunenSayfalar, sayfaAdresi, useSayfa } from '@/lib/menu'
 import { aracAramaMetni, PORTAL_URL } from '@/lib/sabitler'
+import { cn } from '@/lib/utils'
 
 const AylikGrafik = lazy(() => import('@/components/aylik-grafik'))
 
@@ -41,6 +45,13 @@ export default function App() {
   const bugun = useBugun()
   const veri = useAraclar(bugun)
   const { tarifeler, yedek } = useTarife()
+
+  const yonetici = veri.tur === 'hazir' ? veri.yonetici : null
+  const menuVar = veri.tur === 'hazir' || veri.tur === 'yukleniyor'
+  const sayfa = useSayfa(yonetici === true)
+  const sayfalar = useMemo(() => (yonetici === null ? [] : gorunenSayfalar(yonetici)), [yonetici])
+  const [menuDar, menuDaralt] = useMenuDar()
+  const [mobilMenu, setMobilMenu] = useState(false)
 
   const [firma, setFirma] = useState(TUM_FIRMALAR)
   const [filtre, setFiltreHam] = useState<Filtre>('tumu')
@@ -90,94 +101,115 @@ export default function App() {
     setCekmeceAcik(true)
   }, [])
 
-  return (
-    <div className="min-h-svh">
-      <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-screen-2xl items-center gap-2 px-4 sm:px-6">
-          <span className="font-semibold tracking-tight">GümrükPortal</span>
-          <Rozet ton={KAYNAK_ETIKET === 'Canlı veri' ? 'yesil' : 'sari'} className="hidden sm:inline-flex">
-            {KAYNAK_ETIKET}
-          </Rozet>
-          <Button
-            variant="outline"
-            onClick={() => setPaletAcik(true)}
-            aria-label="Komut paletini aç"
-            className="ml-auto justify-start gap-2 font-normal text-muted-foreground md:w-72"
-          >
-            <Search />
-            <span className="hidden md:inline">Şasi, firma veya işlem ara</span>
-            <kbd className="ml-auto hidden rounded border bg-muted px-1.5 font-sans text-xs md:inline">
-              {MAC ? '⌘K' : 'Ctrl K'}
-            </kbd>
-          </Button>
-          <Button variant="ghost" size="icon" onClick={temaDegistir} aria-label={koyu ? 'Aydınlık temaya geç' : 'Koyu temaya geç'}>
-            {koyu ? <Sun /> : <Moon />}
-          </Button>
-          <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
-            <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" title="Mevcut portalı yeni sekmede açar">
-              <span className="sr-only sm:not-sr-only">Eski Sürüm</span> <ExternalLink />
-            </a>
-          </Button>
-          <Button asChild>
-            <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" title="Mevcut portalda açılır">
-              <FilePlus2 /> <span className="hidden sm:inline">Yeni Dilekçe</span>
-              <span className="sr-only sm:hidden">Yeni Dilekçe</span>
-            </a>
-          </Button>
-        </div>
-      </header>
+  // Paletten seçilen firma ve filtre araç tablosunu süzer; başka ekrandaysa önce oraya dönülür.
+  const paletFirma = useCallback((f: string) => {
+    window.location.hash = sayfaAdresi('gelen')
+    setFirma(f)
+  }, [])
+  const paletFiltre = useCallback((f: Filtre) => {
+    window.location.hash = sayfaAdresi('gelen')
+    setFiltre(f)
+  }, [setFiltre])
 
-      <main className="mx-auto max-w-screen-2xl px-4 py-6 sm:px-6">
-        {veri.tur === 'giris' && <Giris />}
-        {veri.tur === 'yukleniyor' && (
-          <p role="status" className="py-24 text-center text-muted-foreground">Araçlar yükleniyor…</p>
-        )}
-        {(veri.tur === 'yetkisiz' || veri.tur === 'hata') && (
-          <div role="alert" className="mx-auto mt-24 max-w-md rounded-xl border bg-card p-6 text-center">
-            <h1 className="font-semibold">{veri.tur === 'hata' ? 'Veriler okunamadı' : 'Bu ekrana erişiminiz yok'}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{veri.mesaj}</p>
-            <Button asChild variant="outline" className="mt-4"><a href={PORTAL_URL}>Mevcut portala dön</a></Button>
+  return (
+    <div className="flex min-h-svh">
+      {menuVar && <YanMenu sayfa={sayfa.id} yonetici={yonetici} dar={menuDar} onDar={menuDaralt} />}
+      {menuVar && <MobilMenu sayfa={sayfa.id} yonetici={yonetici} acik={mobilMenu} onAcik={setMobilMenu} />}
+
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur">
+          <div className="mx-auto flex h-14 max-w-screen-2xl items-center gap-2 px-4 sm:px-6">
+            {menuVar && (
+              <Button variant="ghost" size="icon" onClick={() => setMobilMenu(true)} aria-label="Menüyü aç" className="-ml-2 lg:hidden">
+                <Menu />
+              </Button>
+            )}
+            <span className={cn('font-semibold tracking-tight', menuVar && 'lg:hidden')}>GümrükPortal</span>
+            <Rozet ton={KAYNAK_ETIKET === 'Canlı veri' ? 'yesil' : 'sari'} className="hidden sm:inline-flex">
+              {KAYNAK_ETIKET}
+            </Rozet>
+            <Button
+              variant="outline"
+              onClick={() => setPaletAcik(true)}
+              aria-label="Komut paletini aç"
+              className="ml-auto justify-start gap-2 font-normal text-muted-foreground md:w-72"
+            >
+              <Search />
+              <span className="hidden md:inline">Şasi, firma veya işlem ara</span>
+              <kbd className="ml-auto hidden rounded border bg-muted px-1.5 font-sans text-xs md:inline">
+                {MAC ? '⌘K' : 'Ctrl K'}
+              </kbd>
+            </Button>
+            <Button variant="ghost" size="icon" onClick={temaDegistir} aria-label={koyu ? 'Aydınlık temaya geç' : 'Koyu temaya geç'}>
+              {koyu ? <Sun /> : <Moon />}
+            </Button>
+            <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
+              <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" title="Mevcut portalı yeni sekmede açar">
+                <span className="sr-only sm:not-sr-only">Eski Sürüm</span> <ExternalLink />
+              </a>
+            </Button>
+            <Button asChild>
+              <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" title="Mevcut portalda açılır">
+                <FilePlus2 /> <span className="hidden sm:inline">Yeni Dilekçe</span>
+                <span className="sr-only sm:hidden">Yeni Dilekçe</span>
+              </a>
+            </Button>
           </div>
-        )}
-        {veri.tur === 'hazir' && (
-          <div className="grid gap-5">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h1 className="text-xl font-semibold tracking-tight">Araç Takip ve Operasyon</h1>
-                <p className="text-sm text-muted-foreground">{tarihYaz(bugun)} itibarıyla · salt okunur</p>
-              </div>
-              <Select value={firma} onValueChange={setFirma}>
-                <SelectTrigger className="w-60" aria-label="Firma filtresi"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={TUM_FIRMALAR}>Tüm firmalar</SelectItem>
-                  {firmalar.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
-                </SelectContent>
-              </Select>
+        </header>
+
+        <main className="mx-auto max-w-screen-2xl px-4 py-6 sm:px-6">
+          {veri.tur === 'giris' && <Giris />}
+          {veri.tur === 'yukleniyor' && (
+            <p role="status" className="py-24 text-center text-muted-foreground">Araçlar yükleniyor…</p>
+          )}
+          {(veri.tur === 'yetkisiz' || veri.tur === 'hata') && (
+            <div role="alert" className="mx-auto mt-24 max-w-md rounded-xl border bg-card p-6 text-center">
+              <h1 className="font-semibold">{veri.tur === 'hata' ? 'Veriler okunamadı' : 'Bu ekrana erişiminiz yok'}</h1>
+              <p className="mt-1 text-sm text-muted-foreground">{veri.mesaj}</p>
+              <Button asChild variant="outline" className="mt-4"><a href={PORTAL_URL}>Mevcut portala dön</a></Button>
             </div>
-            <KpiKartlari satirlar={firmaSatirlari} secili={filtre} onSec={setFiltre} />
-            <AracTablosu
-              satirlar={yalnizEksik ? eksikliler : suzulen}
-              arama={arama}
-              onArama={setArama}
-              filtre={filtre}
-              onFiltre={setFiltre}
-              yalnizEksik={yalnizEksik}
-              onYalnizEksik={setYalnizEksik}
-              eksikSayisi={eksikliler.length}
-              onSec={aracAc}
-            />
-            <section className="rounded-xl border bg-card p-4">
-              <h2 className="text-sm font-medium">Aylık gelen araç</h2>
-              <p className="mb-3 text-xs text-muted-foreground">
-                Son 12 ay · {firma === TUM_FIRMALAR ? 'tüm firmalar' : firma}
-              </p>
-              <Suspense fallback={<div className="h-56" />}>
-                <AylikGrafik satirlar={firmaSatirlari} bugun={bugun} />
-              </Suspense>
-            </section>
-          </div>
-        )}
-      </main>
+          )}
+          {veri.tur === 'hazir' && sayfa.yakinda && <Yakinda sayfa={sayfa} />}
+          {veri.tur === 'hazir' && !sayfa.yakinda && (
+            <div className="grid gap-5">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h1 className="text-xl font-semibold tracking-tight">Araç Takip ve Operasyon</h1>
+                  <p className="text-sm text-muted-foreground">{tarihYaz(bugun)} itibarıyla · salt okunur</p>
+                </div>
+                <Select value={firma} onValueChange={setFirma}>
+                  <SelectTrigger className="w-60" aria-label="Firma filtresi"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={TUM_FIRMALAR}>Tüm firmalar</SelectItem>
+                    {firmalar.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <KpiKartlari satirlar={firmaSatirlari} secili={filtre} onSec={setFiltre} />
+              <AracTablosu
+                satirlar={yalnizEksik ? eksikliler : suzulen}
+                arama={arama}
+                onArama={setArama}
+                filtre={filtre}
+                onFiltre={setFiltre}
+                yalnizEksik={yalnizEksik}
+                onYalnizEksik={setYalnizEksik}
+                eksikSayisi={eksikliler.length}
+                onSec={aracAc}
+              />
+              <section className="rounded-xl border bg-card p-4">
+                <h2 className="text-sm font-medium">Aylık gelen araç</h2>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Son 12 ay · {firma === TUM_FIRMALAR ? 'tüm firmalar' : firma}
+                </p>
+                <Suspense fallback={<div className="h-56" />}>
+                  <AylikGrafik satirlar={firmaSatirlari} bugun={bugun} />
+                </Suspense>
+              </section>
+            </div>
+          )}
+        </main>
+      </div>
 
       <AracCekmecesi
         satir={satirlar.find((s) => s.id === seciliId) ?? null}
@@ -190,9 +222,10 @@ export default function App() {
         onAcik={setPaletAcik}
         satirlar={satirlar}
         firmalar={firmalar}
+        sayfalar={sayfalar}
         onArac={aracAc}
-        onFirma={setFirma}
-        onFiltre={setFiltre}
+        onFirma={paletFirma}
+        onFiltre={paletFiltre}
         onTema={temaDegistir}
       />
     </div>

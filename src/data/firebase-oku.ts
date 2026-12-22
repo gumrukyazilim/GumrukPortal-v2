@@ -21,7 +21,7 @@ export type OkumaDurumu =
   | { tur: 'giris' }
   | { tur: 'yetkisiz'; mesaj: string }
   | { tur: 'hata'; mesaj: string }
-  | { tur: 'hazir'; araclar: Arac[] }
+  | { tur: 'hazir'; araclar: Arac[]; yonetici: boolean }
 
 interface Profil {
   role?: string
@@ -46,11 +46,12 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
       if (profil.role !== 'admin' && profil.yetkiler?.izleyici !== true) {
         return bildir({ tur: 'yetkisiz', mesaj: 'Bu ekran yalnızca yönetici ve izleyici hesaplarına açık.' })
       }
+      const yonetici = profil.role === 'admin'
       dinlemeyiBirak = onValue(
         ref(db, `${kok}/decl`),
         (anlik) => {
           const ham = (anlik.val() ?? []) as Arac[] | Record<string, Arac>
-          bildir({ tur: 'hazir', araclar: Object.values(ham).filter(Boolean) })
+          bildir({ tur: 'hazir', araclar: Object.values(ham).filter(Boolean), yonetici })
         },
         (hata) => bildir({ tur: 'hata', mesaj: hata.message }),
       )

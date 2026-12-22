@@ -10,11 +10,13 @@ import { ornekAraclar } from './ornek'
  * Ayar yalnızca `npm run dev` altında ve localhost'ta geçerlidir; derlenen pakete girmez.
  * Bağlantı her durumda salt okunurdur ve portal girişi ister.
  *   ?kaynak=ornek    → örnek veri (yayında da)
+ *   ?kaynak=ornek&rol=izleyici → örnek veride izleyici menüsü; gerçek hesabın yetkisini etkilemez
  *   ?kaynak=firebase → test kökü (portal_data_dev), yalnızca yerelde
  */
 const YAYIN = window.location.hostname === 'gumrukyazilim.github.io'
 const YEREL = ['localhost', '127.0.0.1'].includes(window.location.hostname)
-const istek = new URLSearchParams(window.location.search).get('kaynak')
+const sorgu = new URLSearchParams(window.location.search)
+const istek = sorgu.get('kaynak')
 const YEREL_CANLI = import.meta.env.DEV && YEREL && import.meta.env.VITE_CANLI_OKU === '1' && !istek
 
 const CANLI = (YAYIN && istek !== 'ornek') || YEREL_CANLI
@@ -29,7 +31,9 @@ const TARIFE_URL =
 export type VeriDurumu = OkumaDurumu | { tur: 'yukleniyor' }
 
 export function useAraclar(bugun: Date): VeriDurumu {
-  const [ornek] = useState<VeriDurumu>(() => ({ tur: 'hazir', araclar: FIREBASE ? [] : ornekAraclar(bugun) }))
+  const [ornek] = useState<VeriDurumu>(() => ({
+    tur: 'hazir', araclar: FIREBASE ? [] : ornekAraclar(bugun), yonetici: sorgu.get('rol') !== 'izleyici',
+  }))
   const [durum, setDurum] = useState<VeriDurumu>({ tur: 'yukleniyor' })
 
   useEffect(() => {
