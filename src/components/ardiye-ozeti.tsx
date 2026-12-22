@@ -3,27 +3,39 @@ import { createPortal } from 'react-dom'
 import { Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { AracSatiri } from '@/lib/arac'
-import { ardiyeKirilimi, ardiyeMetni, type AcikTarife } from '@/lib/ardiye'
+import { acikTarife, ardiyeKirilimi, ardiyeMetni, ardiyeVerisi, type Tarifeler } from '@/lib/ardiye'
 import { paraYaz } from '@/lib/bicim'
+import { ArdiyeSablonu } from './ardiye-sablonu'
 import { KopyalaDugmesi } from './kopyala-dugmesi'
 
-export function ArdiyeOzeti({ satir, tarife, tarifeYedek, bugun }: {
+export function ArdiyeOzeti({ satir, tarifeler, tarifeYedek, bugun, vergiNo }: {
   satir: AracSatiri
-  tarife: AcikTarife
+  tarifeler: Tarifeler
   tarifeYedek: boolean
   bugun: Date
+  /** Resmî tabloya yazılır; kayıtlı değilse satır boş kalır. */
+  vergiNo: string
 }) {
   const [yazdir, setYazdir] = useState(false)
+  const veri = ardiyeVerisi(satir.arac, satir.gecenGun ?? 0, tarifeler, bugun, vergiNo)
+  const { dosyaAdi } = veri
   // Çıktı alanı sayfaya girdikten sonra yazdırma penceresi açılır, kapanınca alan kaldırılır.
   useEffect(() => {
     if (!yazdir) return
     const bitti = () => setYazdir(false)
+    // PDF olarak kaydedilince önerilen dosya adı sayfa başlığından gelir.
+    const baslik = document.title
+    document.title = dosyaAdi
     window.addEventListener('afterprint', bitti)
     window.print()
-    return () => window.removeEventListener('afterprint', bitti)
-  }, [yazdir])
+    return () => {
+      window.removeEventListener('afterprint', bitti)
+      document.title = baslik
+    }
+  }, [yazdir, dosyaAdi])
 
   if (!satir.gecenGun) return null
+  const tarife = acikTarife(tarifeler, bugun.getFullYear())
   const metin = ardiyeMetni(satir.arac, satir.gecenGun, tarife, bugun, tarifeYedek)
   return (
     <>
@@ -39,7 +51,13 @@ export function ArdiyeOzeti({ satir, tarife, tarifeYedek, bugun }: {
         <KopyalaDugmesi metin={metin} ad="Ardiye özetini kopyala" />
         <Button type="button" variant="outline" size="sm" onClick={() => setYazdir(true)}><Printer /> Yazdır</Button>
       </div>
-      {yazdir && createPortal(<pre className="yazdirma-alani">{metin}</pre>, document.body)}
+      {yazdir && createPortal(
+        <div className="yazdirma-alani">
+          <style>{'@page { size: A4 portrait; margin: 0 }'}</style>
+          <ArdiyeSablonu v={veri} />
+        </div>,
+        document.body,
+      )}
     </>
   )
 }

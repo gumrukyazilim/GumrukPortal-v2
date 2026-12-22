@@ -3,7 +3,7 @@ import { Check, ExternalLink, FolderOpen, MessageCircle, Minus } from 'lucide-re
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { KADEME_ARALIK, sicramayaKalan, type AcikTarife } from '@/lib/ardiye'
+import { KADEME_ARALIK, sicramayaKalan, type Tarifeler } from '@/lib/ardiye'
 import { evrakDurumlari, transferleriBul, type AracSatiri } from '@/lib/arac'
 import { guvenliLink, kiymetGoster, paraYaz, sasiTemizle, sayiOku, tarihGoster } from '@/lib/bicim'
 import { durumMesaji, whatsappAdresi } from '@/lib/durum-mesaji'
@@ -63,12 +63,13 @@ const BELGELER = [
 
 interface SekmeProps {
   satir: AracSatiri
-  tarife: AcikTarife
+  tarifeler: Tarifeler
   tarifeYedek: boolean
   bugun: Date
+  vergiNo: string
 }
 
-function GenelSekmesi({ satir, tarife, tarifeYedek, bugun }: SekmeProps) {
+function GenelSekmesi({ satir, tarifeler, tarifeYedek, bugun, vergiNo }: SekmeProps) {
   const d = satir.arac
   const sicrama = satir.gecenGun === null ? null : sicramayaKalan(satir.gecenGun)
   const k = satir.kiymetSuresi
@@ -90,7 +91,7 @@ function GenelSekmesi({ satir, tarife, tarifeYedek, bugun }: SekmeProps) {
             </div>
           </div>
           {tarifeYedek && <p className="mt-2 text-xs text-muted-foreground">Koddaki 2026 yedek tarifesiyle hesaplandı.</p>}
-          <ArdiyeOzeti satir={satir} tarife={tarife} tarifeYedek={tarifeYedek} bugun={bugun} />
+          <ArdiyeOzeti satir={satir} tarifeler={tarifeler} tarifeYedek={tarifeYedek} bugun={bugun} vergiNo={vergiNo} />
         </Bolum>
       )}
 
@@ -340,13 +341,14 @@ interface Props {
   acik: boolean
   /** WhatsApp ve portal işlemleri mevcut portalda da yalnızca yöneticiye açıktır. */
   yonetici: boolean
-  tarife: AcikTarife
+  tarifeler: Tarifeler
   tarifeYedek: boolean
   bugun: Date
+  vergiNo: string
   onKapat: () => void
 }
 
-export function AracCekmecesi({ satir, acik, yonetici, tarife, tarifeYedek, bugun, onKapat }: Props) {
+export function AracCekmecesi({ satir, acik, yonetici, tarifeler, tarifeYedek, bugun, vergiNo, onKapat }: Props) {
   // Seçili sekme araçlar arasında gezerken korunur.
   const [sekme, setSekme] = useState(SEKMELER[0].id)
   const d = satir?.arac
@@ -379,7 +381,7 @@ export function AracCekmecesi({ satir, acik, yonetici, tarife, tarifeYedek, bugu
             {SEKMELER.map(({ id, Icerik }) => (
               // Araç değişince sekme baştan kaydırılsın.
               <TabsContent key={`${satir.id}-${id}`} value={id} className="min-h-0 overflow-y-auto">
-                <Icerik satir={satir} tarife={tarife} tarifeYedek={tarifeYedek} bugun={bugun} />
+                <Icerik satir={satir} tarifeler={tarifeler} tarifeYedek={tarifeYedek} bugun={bugun} vergiNo={vergiNo} />
               </TabsContent>
             ))}
             {yonetici && <PortalKisayollari sasi={d.sasi} />}

@@ -19,7 +19,6 @@ import { YanMenu, MobilMenu, useMenuDar } from '@/components/yan-menu'
 import { KAYNAK_ETIKET, useAraclar, useBugun, useTarife } from '@/data/kaynak'
 import { filtreKosulu, satirYap, type AracSatiri, type Filtre } from '@/lib/arac'
 import { eslesir, tarihYaz } from '@/lib/bicim'
-import { acikTarife } from '@/lib/ardiye'
 import type { CariFiltre } from '@/lib/cari'
 import type { FirmaFiltre } from '@/lib/firma'
 import type { GelecekFiltre } from '@/lib/gelecek'
@@ -91,6 +90,8 @@ export default function App() {
     () => (araclar ?? []).map((d, i) => satirYap(d, i, tarifeler, bugun)),
     [araclar, tarifeler, bugun],
   )
+  const secili = satirlar.find((s) => s.id === seciliId) ?? null
+  const firmaKaydi = veri.tur === 'hazir' && secili ? veri.firmaMeta?.[secili.arac.firma ?? ''] : undefined
   const firmalar = useMemo(() => firmaListesi(satirlar.map((s) => s.arac.firma)), [satirlar])
   const firmaSatirlari = useMemo(
     () => (firma === TUM_FIRMALAR ? satirlar : satirlar.filter((s) => s.arac.firma === firma)),
@@ -241,12 +242,13 @@ export default function App() {
       </div>
 
       <AracCekmecesi
-        satir={satirlar.find((s) => s.id === seciliId) ?? null}
+        satir={secili}
         acik={cekmeceAcik}
         yonetici={yonetici === true}
-        tarife={acikTarife(tarifeler, bugun.getFullYear())}
+        tarifeler={tarifeler}
         tarifeYedek={yedek}
         bugun={bugun}
+        vergiNo={String(firmaKaydi?.vergiNo || firmaKaydi?.tcNo || '')}
         onKapat={() => setCekmeceAcik(false)}
       />
       <KomutPaleti

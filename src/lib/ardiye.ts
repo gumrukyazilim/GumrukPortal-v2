@@ -3,14 +3,19 @@ import type { Arac } from './tipler'
 
 /** Açık ardiye günlük ücretleri: 1-20, 21-50, 51-80, 81+ gün. */
 export type AcikTarife = [number, number, number, number]
-export type Tarifeler = Record<string, { acik?: number[] }>
+export interface YilTarifesi { acik?: number[]; girisCikis?: number; yukleme?: number }
+export type Tarifeler = Record<string, YilTarifesi>
 
-export const YEDEK_TARIFE: Tarifeler = { '2026': { acik: [145, 725, 1160, 1450] } }
+export const YEDEK_TARIFE: Tarifeler = { '2026': { acik: [145, 725, 1160, 1450], girisCikis: 366, yukleme: 240 } }
 
-export function acikTarife(tarifeler: Tarifeler, yil: number): AcikTarife {
+function yilTarifesi(tarifeler: Tarifeler, yil: number): YilTarifesi | undefined {
   const yillar = Object.keys(tarifeler).map(Number).filter((y) => !Number.isNaN(y)).sort((a, b) => a - b)
   const sec = yillar.filter((y) => y <= yil).pop() ?? yillar[0]
-  const acik = tarifeler[String(sec)]?.acik
+  return tarifeler[String(sec)]
+}
+
+export function acikTarife(tarifeler: Tarifeler, yil: number): AcikTarife {
+  const acik = yilTarifesi(tarifeler, yil)?.acik
   return (acik?.length === 4 ? acik : YEDEK_TARIFE['2026'].acik) as AcikTarife
 }
 
@@ -62,7 +67,49 @@ export function ardiyeKirilimi(gun: number, tarife: AcikTarife): ArdiyeBandi[] {
     .filter((b) => b.gun > 0)
 }
 
-/** Kopyalanan ve yazdırılan ardiye özeti. */
+export interface ArdiyeVerisi {
+  giris: string
+  cikis: string
+  gun: number
+  beyanSasi: string
+  firma: string
+  vergiNo: string
+  bantlar: ArdiyeBandi[]
+  toplam: number
+  girisBirim: number
+  yuklemeBirim: number
+  imzaTarih: string
+  dosyaAdi: string
+}
+
+/** Yazdırılan resmî tablonun verisi; portalın tek araç için ürettiği tabloyla aynı (dört kademe de yazılır). */
+export function ardiyeVerisi(d: Arac, gun: number, tarifeler: Tarifeler, bugun: Date, vergiNo: string): ArdiyeVerisi {
+  const yil = bugun.getFullYear()
+  const birim = acikTarife(tarifeler, yil)
+  const ek = yilTarifesi(tarifeler, yil)
+  const gunler = [Math.min(20, gun), Math.max(0, Math.min(30, gun - 20)), Math.max(0, Math.min(30, gun - 50)), Math.max(0, gun - 80)]
+  const etiketler = ['1-20 Gün', '21-50 Gün', '51-80 Gün', '81 gün ve sonrası']
+  const beyanname = String(d.beyanname ?? '').trim()
+  const sasi = String(d.sasi ?? '').trim()
+  const dosyaSasi = sasi.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const imzaTarih = tarihYaz(bugun)
+  return {
+    giris: tarihGoster(d.tarih),
+    cikis: imzaTarih.replace(/^0/, ''),
+    gun,
+    beyanSasi: `IM-${beyanname.slice(-4) || '....'} / ŞASE-${sasi.slice(-6) || '......'}`,
+    firma: d.firma || '',
+    vergiNo,
+    bantlar: gunler.map((g, i) => ({ etiket: etiketler[i], gun: g, birim: birim[i], tutar: g * birim[i] })),
+    toplam: ardiyeTutari(gun, birim),
+    girisBirim: ek?.girisCikis ?? 366,
+    yuklemeBirim: ek?.yukleme ?? 240,
+    imzaTarih,
+    dosyaAdi: `${dosyaSasi && `${dosyaSasi}_`}Ardiye_Hesap_Tablosu`,
+  }
+}
+
+/** Kopyalanan ardiye özeti. */
 export function ardiyeMetni(d: Arac, gun: number, tarife: AcikTarife, bugun: Date, tarifeYedek: boolean): string {
   const tl = (n: number) => paraYaz(n, '₺')
   return [

@@ -4,6 +4,8 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { rolldown } from 'rolldown'
 
 const yol = (p) => fileURLToPath(new URL(p, import.meta.url))
@@ -32,7 +34,7 @@ const kod = [
   parca('window.bkTransferNo = function', '// Transfer satırında kısa banka adı'),
   parca('window.YAKIT_TAHRIK = {', '// GTİP yakıt sınıfıyla çelişiyorsa'),
   parca('window.sendWhatsApp = function', 'window.openExcelModal='),
-  parca('window.ardiyeVeriHazirla = function', "// Şablon HTML'i: tam yatay A4"),
+  parca('window.ardiyeVeriHazirla = function', '// Şablonu tek sayfa yatay A4'),
   parca('window._cariBedellerGetir = function', '// Verilen borcu açık avanslardan'),
   `window.kartBakiyesi = function(hList) { ${parca('let totG=0, totT=0;', "let bakiye='';")} return { g: totG, t: totT } }`,
 ].join('\n')
@@ -40,7 +42,10 @@ const portal = vm.createContext({ console })
 portal.window = portal
 vm.runInContext(kod, portal)
 
-const paket = await rolldown({ input: ['arac', 'bicim', 'ardiye', 'kunye', 'cari', 'durum-mesaji'].map((m) => yol(`../src/lib/${m}.ts`)) })
+const paket = await rolldown({
+  input: [...['arac', 'bicim', 'ardiye', 'kunye', 'cari', 'durum-mesaji'].map((m) => yol(`../src/lib/${m}.ts`)), yol('../src/components/ardiye-sablonu.tsx')],
+  external: /^react/,
+})
 const { output } = await paket.generate({ format: 'esm' })
 const yukle = async (ad) => {
   const { writeFileSync, mkdirSync } = await import('node:fs')
@@ -55,6 +60,7 @@ const ardiye = await yukle('ardiye')
 const kunye = await yukle('kunye')
 const cari = await yukle('cari')
 const mesaj = await yukle('durum-mesaji')
+const { ArdiyeSablonu } = await yukle('ardiye-sablonu')
 
 let tohum = 20261221
 const rast = () => ((tohum = (tohum * 1103515245 + 12345) % 2147483648) / 2147483648)
@@ -203,6 +209,32 @@ for (let g = 1; g <= 200; g++) {
   const v = portal.ardiyeVeriHazirla([{ tarih: bicim.tarihYaz(gelis) }], bugun, { acik: [145, 725, 1160, 1450] })
   const ozet = (l) => l.filter((b) => b.gun > 0).map((b) => [b.gun, b.birim, b.tutar].join('x')).join()
   esit('ardiye kırılımı', ozet(v.bantlar), ozet(ardiye.ardiyeKirilimi(g, [145, 725, 1160, 1450])), g)
+}
+
+// Yazdırılan ardiye tablosu: hücre hücre metin, birleşik hücre, hizalama, renk ve sütun genişliği aynı mı?
+const tabloOzeti = (h) => h.replaceAll('&#x27;', '&#39;').match(/<table|<\/tr>|<col [^>]*>|<td[^>]*>[^<]*|<div[^>]*>[^<]+/g).map((p) => {
+  const [, etiket, yazi] = p.match(/^(<[^>]*>?)([^]*)$/)
+  const bicimler = ['text-align', 'color', 'width', 'font-size', 'font-weight', 'height'].map((o) => {
+    const l = [...etiket.matchAll(new RegExp(`[;"]${o}:([^;"]+)`, 'g'))]
+    return l.length ? `${o}:${l.at(-1)[1]}` : ''
+  })
+  return [etiket.match(/^<\/?\w+/)[0], etiket.match(/colspan="\d+"/i)?.[0].toLowerCase() ?? '', ...bicimler, yazi].join('|')
+}).join('\n')
+const tarifeler = { 2026: { acik: [150, 730, 1170, 1460], girisCikis: 377, yukleme: 251 } }
+for (let i = 0; i < 1000; i++) {
+  const gun = sec([1, 20, 21, 50, 51, 80, 81, 1 + Math.floor(rast() * 700)])
+  const cikis = new Date(2026, Math.floor(rast() * 12), 1 + Math.floor(rast() * 28))
+  const gelis = new Date(cikis)
+  gelis.setDate(gelis.getDate() - gun + 1)
+  const d = {
+    tarih: bicim.tarihYaz(gelis), firma: sec(['ÖRNEK "A" & B LTD', "O'NEIL <X>", '']),
+    sasi: sec(['WVWTEST1234567890', ' abc12 ', '']), beyanname: sec(['26341200IM00012345', '12', '']),
+  }
+  const vergiNo = sec(['0000000000', ''])
+  const p = portal.ardiyeVeriHazirla([d], cikis, tarifeler[2026], { vergiNo })
+  const y = ardiye.ardiyeVerisi(d, gun, tarifeler, cikis, vergiNo)
+  esit('ardiye tablosu', tabloOzeti(portal.ardiyeSablonHtml(p)), tabloOzeti(renderToStaticMarkup(createElement(ArdiyeSablonu, { v: y }))), d)
+  esit('ardiye dosya adı', p.dosyaAdi, `${y.dosyaAdi}.pdf`, d)
 }
 
 console.log(`${sayi} karşılaştırma, ${farklar.length} fark`)
