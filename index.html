@@ -10,6 +10,19 @@
       try {
         if (localStorage.getItem('gpv2_tema') === 'acik') document.documentElement.classList.remove('dark')
       } catch (e) {}
+      // Yeni yayından sonra tarayıcı eski sayfayı önbellekten açarsa dosyaları artık yoktur ve ekran boş kalır:
+      // sayfa bir kez tazelenir. Dakikada en çok bir kez; sunucu gerçekten kapalıysa döngüye girmez.
+      function tazele() {
+        try {
+          if (Date.now() - Number(sessionStorage.getItem('gpv2_tazele') || 0) < 60000) return
+          sessionStorage.setItem('gpv2_tazele', String(Date.now()))
+          location.reload()
+        } catch (e) {}
+      }
+      window.addEventListener('error', function (e) {
+        if (e.target && (e.target.tagName === 'SCRIPT' || e.target.tagName === 'LINK')) tazele()
+      }, true)
+      window.addEventListener('vite:preloadError', tazele)
     </script>
     <title>GümrükPortal v2</title>
   </head>
