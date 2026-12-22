@@ -9,7 +9,7 @@ import {
   tableFeatures,
   useTable,
 } from '@tanstack/react-table'
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, FileWarning, FolderOpen, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileWarning, FolderOpen, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import { DurumRozeti, KademeCubugu, KademeLejanti, Rozet, TseRozeti } from './rozet'
 import { EksikEvrak } from './eksik-evrak'
 import { SasiNo } from './sasi-no'
+import { SiralaDugmesi } from './sirala-dugmesi'
 import { SutunMenusu } from './sutun-menusu'
 
 const features = tableFeatures({
@@ -186,31 +187,6 @@ const columns = h.columns([
     },
   }),
 ])
-
-function SiralaDugmesi({ yon, onClick, title, className, children }: {
-  yon: false | 'asc' | 'desc'
-  onClick?: (e: unknown) => void
-  title?: string
-  className?: string
-  children: ReactNode
-}) {
-  const Ikon = yon === 'asc' ? ArrowUp : yon === 'desc' ? ArrowDown : ArrowUpDown
-  return (
-    <button
-      type="button"
-      title={title}
-      onClick={onClick}
-      className={cn(
-        'inline-flex cursor-pointer items-center gap-1 rounded outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
-        yon && 'text-foreground',
-        className,
-      )}
-    >
-      {children}
-      <Ikon className={cn('size-3', !yon && 'opacity-40')} aria-hidden="true" />
-    </button>
-  )
-}
 
 const VARSAYILAN_GIZLI: SutunGorunurlugu = Object.fromEntries(
   [EKSIK, 'ilkSure', 'ekSure', 'antrepo', 'tescil', 'kiymetVerilis', 'kiymetGelis', 'sonTarih', 'fatura'].map((id) => [id, false]),

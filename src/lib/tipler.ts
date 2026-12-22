@@ -102,3 +102,34 @@ export interface Arac {
   cocTrUrl?: string
   not?: string
 }
+
+/** Portal `kiymet` kaydı. */
+export type KiymetKaydi = Pick<Arac, 'marka' | 'model' | 'yil' | 'renk' | 'sasi' | 'tarih' | 'fatura' | 'kiymet'> & {
+  durum?: string
+}
+
+/** Portal `gelecekData` kaydı; tanımlı olmayan alanlar da ayrıntıda gösterilir. */
+export interface GelecekArac {
+  firma?: string
+  marka?: string
+  model?: string
+  yil?: string | number
+  renk?: string
+  sasi?: string
+  fatura?: string | number
+  cikisUlke?: string
+  tahminiGelis?: string
+  gonderici?: string
+  gondericiEori?: string
+  gtip?: string
+  ihracatEsyaKodu?: string
+  durum?: string
+  not?: string
+  eklenmeTarihi?: string
+  kaynak?: string
+  /** Evrak ajanı ekledi, portalda henüz kontrol edilip kaydedilmedi. */
+  taslak?: boolean
+  evrakLink?: string
+  tseSablon?: Record<string, unknown>
+  [alan: string]: unknown
+}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { YEDEK_TARIFE, type Tarifeler } from '@/lib/ardiye'
 import type { OkumaDurumu } from './firebase-oku'
-import { ornekAraclar } from './ornek'
+import { ornekAraclar, ornekGelecek, ornekKiymet } from './ornek'
 
 /**
  * Canlı adreste gerçek veri, diğer her yerde örnek veri açılır.
@@ -31,9 +31,14 @@ const TARIFE_URL =
 export type VeriDurumu = OkumaDurumu | { tur: 'yukleniyor' }
 
 export function useAraclar(bugun: Date): VeriDurumu {
-  const [ornek] = useState<VeriDurumu>(() => ({
-    tur: 'hazir', araclar: FIREBASE ? [] : ornekAraclar(bugun), yonetici: sorgu.get('rol') !== 'izleyici',
-  }))
+  const [ornek] = useState<VeriDurumu>(() => {
+    const araclar = FIREBASE ? [] : ornekAraclar(bugun)
+    const yonetici = sorgu.get('rol') !== 'izleyici'
+    return {
+      tur: 'hazir', araclar, yonetici, kiymet: ornekKiymet(araclar),
+      gelecek: yonetici ? ornekGelecek(bugun, araclar) : null, gelecekSilinen: yonetici ? {} : null,
+    }
+  })
   const [durum, setDurum] = useState<VeriDurumu>({ tur: 'yukleniyor' })
 
   useEffect(() => {

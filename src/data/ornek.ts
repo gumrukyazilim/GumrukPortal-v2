@@ -1,5 +1,5 @@
 import { gunEkle, tarihYaz } from '@/lib/bicim'
-import type { Arac } from '@/lib/tipler'
+import type { Arac, GelecekArac, KiymetKaydi } from '@/lib/tipler'
 
 // Tamamı uydurma kayıtlar: gerçek firma, şasi veya müşteri bilgisi içermez.
 const FIRMALAR = ['ÖRNEK OTOMOTİV', 'DEMO MOTORS', 'DENEME İTHALAT', 'NUMUNE OTO']
@@ -119,4 +119,29 @@ export function ornekAraclar(bugun: Date): Arac[] {
   })
 
   return [...acik, ...kapali]
+}
+
+export function ornekKiymet(araclar: Arac[]): KiymetKaydi[] {
+  const liste = araclar.filter((d, i) => d.kiymVv || i % 2 === 0).map((d, i): KiymetKaydi => ({
+    marka: d.marka, model: d.model, yil: d.yil, renk: d.renk, sasi: d.sasi, tarih: d.tarih, fatura: d.fatura,
+    kiymet: d.kiymet ?? '',
+    durum: i % 9 === 4 ? 'K.VERMEDİ' : i % 9 === 7 ? 'K.YOK' : d.evrak === 'Kapalı' ? 'KAPALI - İşlem Tamam' : 'Açık',
+  }))
+  return [...liste, { marka: 'BMW', model: '320I', yil: 2024, renk: 'GRİ', sasi: 'WBATEST1999999001', tarih: '05.01.2025', fatura: '31.500', kiymet: '0', durum: 'Mahrece iade' }]
+}
+
+export function ornekGelecek(bugun: Date, araclar: Arac[]): GelecekArac[] {
+  return [6, 0, -3, 14, 21, -20].map((gun, i): GelecekArac => {
+    const [marka, model, wmi, fiyat] = MODELLER[(i * 3) % MODELLER.length]
+    return {
+      firma: FIRMALAR[i % FIRMALAR.length], marka, model, yil: String(bugun.getFullYear()), renk: RENKLER[i % RENKLER.length],
+      // Sonuncusu Gelen Araçlar'a girmiş bir araç.
+      sasi: i === 5 ? araclar[0]?.sasi : i === 4 ? '' : `${wmi}TEST${2_000_000_101 + i * 37}`,
+      fatura: i === 3 ? 0 : fiyat, cikisUlke: 'Almanya', tahminiGelis: tarihYaz(gunEkle(bugun, gun)),
+      gonderici: 'ÖRNEK AUTOHAUS GMBH', gtip: '870323199000', durum: i % 3 === 1 ? 'GÜMRÜKTE' : 'YOLDA',
+      not: i % 2 ? '' : 'Örnek not: Tır planı netleşince tahmini tarih güncellenecek.', eklenmeTarihi: tarihYaz(gunEkle(bugun, -9 - i)),
+      kaynak: 'ornek', evrakLink: 'https://example.com/ornek-evrak-klasoru',
+      ...(i % 2 === 0 && { taslak: true, gondericiEori: 'DE0000000', tseSablon: { 'tse-motorGucu': '150', 'tse-yakitTuru': 'Benzin' } }),
+    }
+  })
 }

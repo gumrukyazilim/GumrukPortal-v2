@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Check, ExternalLink, FolderOpen, Minus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -9,26 +9,9 @@ import { guvenliLink, kiymetGoster, paraYaz, sayiOku, tarihGoster } from '@/lib/
 import { girisGumrugu, menseUlke, yakitTipi } from '@/lib/kunye'
 import { KADEME_TON, kalanGunMetni, kalanGunTonu, kiymetSuresiMetni } from '@/lib/renk'
 import type { Arac, Transfer } from '@/lib/tipler'
+import { Bolum, Satir } from './detay'
 import { DurumRozeti, KademeCubugu, Rozet, TseRozeti } from './rozet'
 import { SasiNo } from './sasi-no'
-
-function Bolum({ baslik, children }: { baslik: string; children: ReactNode }) {
-  return (
-    <section className="border-t px-5 first:border-t-0 py-4">
-      <h3 className="mb-3 text-xs font-medium text-muted-foreground">{baslik}</h3>
-      {children}
-    </section>
-  )
-}
-
-function Satir({ ad, children }: { ad: string; children: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-1">
-      <dt className="shrink-0 text-muted-foreground">{ad}</dt>
-      <dd className="min-w-0 text-right break-words tabular-nums">{children || '—'}</dd>
-    </div>
-  )
-}
 
 /** "No / tarih" çiftini tek satırda gösterir; ikisi de boşsa '' döner. */
 const noTarih = (no: unknown, tarih?: unknown) =>

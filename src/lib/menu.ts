@@ -28,14 +28,8 @@ export const MENU: { baslik: string; ogeler: MenuOgesi[] }[] = [
     baslik: 'Operasyon',
     ogeler: [
       { id: 'gelen', ad: 'Gelen Araçlar', ikon: Car },
-      {
-        id: 'kiymet', ad: 'Kıymet Listesi', ikon: FileSearch,
-        yakinda: { faz: '1C', aciklama: 'Kıymet araştırmasındaki araçlar, yazı numaraları ve tekit tarihleri burada listelenecek.' },
-      },
-      {
-        id: 'gelecek', ad: 'Gelecek Araçlar', ikon: Ship, yonetici: true,
-        yakinda: { faz: '1C', aciklama: 'Henüz gelmemiş araçlar ve hazırlık durumları burada izlenecek.' },
-      },
+      { id: 'kiymet', ad: 'Kıymet Listesi', ikon: FileSearch },
+      { id: 'gelecek', ad: 'Gelecek Araçlar', ikon: Ship, yonetici: true },
       {
         id: 'ozet-beyan', ad: 'Özet Beyan Gruplama', ikon: Layers,
         yakinda: {

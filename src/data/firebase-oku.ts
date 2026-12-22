@@ -4,7 +4,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from 'firebase/auth'
 import { get, getDatabase, onValue, ref } from 'firebase/database'
-import type { Arac } from '@/lib/tipler'
+import type { Arac, GelecekArac, KiymetKaydi } from '@/lib/tipler'
 
 const app = initializeApp({
   // Web apiKey gizli değildir; erişimi Firebase güvenlik kuralları sınırlar.
@@ -21,7 +21,15 @@ export type OkumaDurumu =
   | { tur: 'giris' }
   | { tur: 'yetkisiz'; mesaj: string }
   | { tur: 'hata'; mesaj: string }
-  | { tur: 'hazir'; araclar: Arac[]; yonetici: boolean }
+  | ({ tur: 'hazir'; araclar: Arac[]; yonetici: boolean } & EkListeler)
+
+/** Ana listeden bağımsız gelen listeler; okunana kadar null. */
+export interface EkListeler {
+  kiymet: KiymetKaydi[] | null
+  /** Yalnızca yönetici hesabında okunur. */
+  gelecek: GelecekArac[] | null
+  gelecekSilinen: Record<string, unknown> | null
+}
 
 interface Profil {
   role?: string
@@ -30,13 +38,16 @@ interface Profil {
 }
 
 export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): () => void {
-  let dinlemeyiBirak: (() => void) | undefined
+  let dinlemeler: (() => void)[] = []
+  const dinlemeyiBirak = () => {
+    dinlemeler.forEach((b) => b())
+    dinlemeler = []
+  }
   let sira = 0
 
   const oturumuBirak = onAuthStateChanged(auth, async (kullanici) => {
     const benim = ++sira
-    dinlemeyiBirak?.()
-    dinlemeyiBirak = undefined
+    dinlemeyiBirak()
     if (!kullanici) return bildir({ tur: 'giris' })
     try {
       const profil = (await get(ref(db, `users/${kullanici.uid}`))).val() as Profil | null
@@ -47,14 +58,28 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
         return bildir({ tur: 'yetkisiz', mesaj: 'Bu ekran yalnızca yönetici ve izleyici hesaplarına açık.' })
       }
       const yonetici = profil.role === 'admin'
-      dinlemeyiBirak = onValue(
-        ref(db, `${kok}/decl`),
-        (anlik) => {
-          const ham = (anlik.val() ?? []) as Arac[] | Record<string, Arac>
-          bildir({ tur: 'hazir', araclar: Object.values(ham).filter(Boolean), yonetici })
-        },
-        (hata) => bildir({ tur: 'hata', mesaj: hata.message }),
-      )
+      let araclar: Arac[] | null = null
+      let hata = false
+      const ek: EkListeler = { kiymet: null, gelecek: null, gelecekSilinen: null }
+      const dinle = (yol: string, al: (ham: unknown) => void) =>
+        dinlemeler.push(onValue(
+          ref(db, `${kok}/${yol}`),
+          (anlik) => {
+            al(anlik.val())
+            if (araclar && !hata) bildir({ tur: 'hazir', araclar, yonetici, ...ek })
+          },
+          (h) => {
+            hata = true
+            bildir({ tur: 'hata', mesaj: h.message })
+          },
+        ))
+      const liste = <T>(ham: unknown) => Object.values((ham ?? []) as T[] | Record<string, T>).filter(Boolean)
+      dinle('decl', (ham) => { araclar = liste<Arac>(ham) })
+      dinle('kiymet', (ham) => { ek.kiymet = liste<KiymetKaydi>(ham) })
+      if (yonetici) {
+        dinle('gelecekData', (ham) => { ek.gelecek = liste<GelecekArac>(ham) })
+        dinle('gelecekSilinen', (ham) => { ek.gelecekSilinen = (ham ?? {}) as Record<string, unknown> })
+      }
     } catch (hata) {
       if (benim === sira) bildir({ tur: 'hata', mesaj: hata instanceof Error ? hata.message : String(hata) })
     }
@@ -62,7 +87,7 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
 
   return () => {
     sira++
-    dinlemeyiBirak?.()
+    dinlemeyiBirak()
     oturumuBirak()
   }
 }

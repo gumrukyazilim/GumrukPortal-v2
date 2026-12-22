@@ -2,24 +2,28 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { ExternalLink, FilePlus2, Menu, Moon, Search, Sun } from 'lucide-react'
 import { AracCekmecesi } from '@/components/arac-cekmecesi'
 import { AracTablosu } from '@/components/arac-tablosu'
+import { FirmaSecimi } from '@/components/firma-secimi'
+import { GelecekAraclar } from '@/components/gelecek-araclar'
 import { Giris } from '@/components/giris'
+import { KiymetListesi } from '@/components/kiymet-listesi'
 import { KomutPaleti } from '@/components/komut-paleti'
 import { KpiKartlari } from '@/components/kpi-kartlari'
 import { Rozet } from '@/components/rozet'
+import { SayfaBasligi } from '@/components/sayfa-basligi'
 import { Button } from '@/components/ui/button'
 import { YanMenu, MobilMenu, useMenuDar } from '@/components/yan-menu'
 import { Yakinda } from '@/components/yakinda'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { KAYNAK_ETIKET, useAraclar, useBugun, useTarife } from '@/data/kaynak'
 import { filtreKosulu, satirYap, type AracSatiri, type Filtre } from '@/lib/arac'
 import { eslesir, tarihYaz } from '@/lib/bicim'
+import type { GelecekFiltre } from '@/lib/gelecek'
+import type { KiymetFiltre } from '@/lib/kiymet'
 import { gorunenSayfalar, sayfaAdresi, useSayfa } from '@/lib/menu'
-import { aracAramaMetni, PORTAL_URL } from '@/lib/sabitler'
+import { aracAramaMetni, BOS_SECIM, firmaListesi, PORTAL_URL, TUM_FIRMALAR, type ListeSecimi } from '@/lib/sabitler'
 import { cn } from '@/lib/utils'
 
 const AylikGrafik = lazy(() => import('@/components/aylik-grafik'))
 
-const TUM_FIRMALAR = '__tumu__'
 const TEMA_ANAHTARI = 'gpv2_tema'
 const MAC = /Mac|iPhone|iPad/.test(navigator.userAgent)
 
@@ -39,6 +43,10 @@ function useTema() {
   }, [])
   return { koyu, degistir }
 }
+
+const Yukleniyor = ({ ne }: { ne: string }) => (
+  <p role="status" className="py-24 text-center text-muted-foreground">{ne} yükleniyor…</p>
+)
 
 export default function App() {
   const { koyu, degistir: temaDegistir } = useTema()
@@ -62,6 +70,8 @@ export default function App() {
     if (f === 'kapali') setYalnizEksik(false)
   }, [])
   const [arama, setArama] = useState('')
+  const [kiymetSecim, setKiymetSecim] = useState<ListeSecimi<KiymetFiltre>>(BOS_SECIM)
+  const [gelecekSecim, setGelecekSecim] = useState<ListeSecimi<GelecekFiltre>>(BOS_SECIM)
   const [paletAcik, setPaletAcik] = useState(false)
   const [seciliId, setSeciliId] = useState<string | null>(null)
   const [cekmeceAcik, setCekmeceAcik] = useState(false)
@@ -71,10 +81,7 @@ export default function App() {
     () => (araclar ?? []).map((d, i) => satirYap(d, i, tarifeler, bugun)),
     [araclar, tarifeler, bugun],
   )
-  const firmalar = useMemo(
-    () => [...new Set(satirlar.map((s) => s.arac.firma ?? '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'tr')),
-    [satirlar],
-  )
+  const firmalar = useMemo(() => firmaListesi(satirlar.map((s) => s.arac.firma)), [satirlar])
   const firmaSatirlari = useMemo(
     () => (firma === TUM_FIRMALAR ? satirlar : satirlar.filter((s) => s.arac.firma === firma)),
     [satirlar, firma],
@@ -159,9 +166,7 @@ export default function App() {
 
         <main className="mx-auto max-w-screen-2xl px-4 py-6 sm:px-6">
           {veri.tur === 'giris' && <Giris />}
-          {veri.tur === 'yukleniyor' && (
-            <p role="status" className="py-24 text-center text-muted-foreground">Araçlar yükleniyor…</p>
-          )}
+          {veri.tur === 'yukleniyor' && <Yukleniyor ne="Araçlar" />}
           {(veri.tur === 'yetkisiz' || veri.tur === 'hata') && (
             <div role="alert" className="mx-auto mt-24 max-w-md rounded-xl border bg-card p-6 text-center">
               <h1 className="font-semibold">{veri.tur === 'hata' ? 'Veriler okunamadı' : 'Bu ekrana erişiminiz yok'}</h1>
@@ -170,21 +175,23 @@ export default function App() {
             </div>
           )}
           {veri.tur === 'hazir' && sayfa.yakinda && <Yakinda sayfa={sayfa} />}
-          {veri.tur === 'hazir' && !sayfa.yakinda && (
+          {veri.tur === 'hazir' && sayfa.id === 'kiymet' && (veri.kiymet ? (
+            <KiymetListesi
+              kayitlar={veri.kiymet} araclar={satirlar} bugun={bugun}
+              secim={kiymetSecim} onSecim={setKiymetSecim} onArac={aracAc}
+            />
+          ) : <Yukleniyor ne="Kıymet kayıtları" />)}
+          {veri.tur === 'hazir' && sayfa.id === 'gelecek' && (veri.gelecek && veri.gelecekSilinen ? (
+            <GelecekAraclar
+              kayitlar={veri.gelecek} silinen={veri.gelecekSilinen} araclar={satirlar} bugun={bugun}
+              secim={gelecekSecim} onSecim={setGelecekSecim}
+            />
+          ) : <Yukleniyor ne="Gelecek araçlar" />)}
+          {veri.tur === 'hazir' && sayfa.id === 'gelen' && (
             <div className="grid gap-5">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                  <h1 className="text-xl font-semibold tracking-tight">Araç Takip ve Operasyon</h1>
-                  <p className="text-sm text-muted-foreground">{tarihYaz(bugun)} itibarıyla · salt okunur</p>
-                </div>
-                <Select value={firma} onValueChange={setFirma}>
-                  <SelectTrigger className="w-60" aria-label="Firma filtresi"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={TUM_FIRMALAR}>Tüm firmalar</SelectItem>
-                    {firmalar.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
+              <SayfaBasligi baslik="Araç Takip ve Operasyon" alt={`${tarihYaz(bugun)} itibarıyla · salt okunur`}>
+                <FirmaSecimi firmalar={firmalar} deger={firma} onSec={setFirma} />
+              </SayfaBasligi>
               <KpiKartlari satirlar={firmaSatirlari} secili={filtre} onSec={setFiltre} />
               <AracTablosu
                 satirlar={yalnizEksik ? eksikliler : suzulen}
