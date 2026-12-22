@@ -31,7 +31,7 @@ const SUTUNLAR: Sutun<KiymetSatiri>[] = [
     baslik: 'Firma / Araç',
     deger: (s) => `${s.arac?.arac.firma ?? ''} ${aracAdi(s.kayit)}`,
     hucre: (s) => (
-      <div className="min-w-44">
+      <div className="max-w-52 min-w-44 whitespace-normal">
         <div className="font-medium">{s.arac?.arac.firma || (s.arac ? '—' : 'Araç kaydı bulunamadı')}</div>
         <div className="text-xs text-muted-foreground">
           {aracAdi(s.kayit) || 'Araç bilgisi yok'}{s.kayit.yil ? ` · ${s.kayit.yil}` : ''}
@@ -59,7 +59,7 @@ const SUTUNLAR: Sutun<KiymetSatiri>[] = [
     hucre: ({ arac }) => {
       const { kiymetYaziNo1: bir, kiymetYaziNo2: iki } = arac?.arac ?? {}
       return (bir || iki) && (
-        <div className="text-xs tabular-nums">
+        <div className="max-w-32 min-w-24 text-xs break-all whitespace-normal tabular-nums">
           <div>{bir || <Yok />}</div>
           {iki && <div className="text-muted-foreground">{iki}</div>}
         </div>
@@ -71,7 +71,7 @@ const SUTUNLAR: Sutun<KiymetSatiri>[] = [
     id: 'cevap',
     baslik: 'Gelen Cevap',
     deger: (s) => s.arac?.arac.kiymetGelenCevap || undefined,
-    hucre: (s) => s.arac?.arac.kiymetGelenCevap && <span className="text-xs tabular-nums">{s.arac.arac.kiymetGelenCevap}</span>,
+    hucre: (s) => s.arac?.arac.kiymetGelenCevap && <span className="block max-w-32 min-w-24 text-xs break-all whitespace-normal tabular-nums">{s.arac.arac.kiymetGelenCevap}</span>,
   },
   {
     id: 'kiymet',
