@@ -3,7 +3,7 @@ import { evrakDurumlari, type AracSatiri } from './arac'
 /** Portaldaki sendWhatsApp mesajının evrak adları. */
 const MESAJ_ADI: Record<string, string> = {
   ATR: 'ATR Belgesi', COC: 'COC Belgesi', COO: 'COO (Menşe Belgesi)', EORI: 'EORI Numarası', ART44: 'ART.44 Belgesi',
-  ONAY: 'Tasdikli Evraklar', IMEI: 'IMEI / Teknik Belge', T_ID: 'Transfer ID', N_FATURA: 'Navlun Faturası',
+  ONAY: 'Tasdikli Evraklar', IMEI: 'IMEI / Teknik Belge', T_ID: 'Transfer ID',
 }
 const ACIKLAMA: Record<string, string> = {
   ONAY: 'Tasdikli/onaylı evrakların tarafımıza iletilmesi gerekmektedir.',
@@ -25,7 +25,8 @@ const CIZGI = '━'.repeat(24)
  * müşteriden evrak istenmez.
  */
 export function durumMesaji({ arac: d, acik, tse }: AracSatiri): string {
-  const evraklar = evrakDurumlari(d)
+  // Navlun faturası portalın mesajında yok; müşteriden istenmez.
+  const evraklar = evrakDurumlari(d).filter((e) => e.tip !== 'N_FATURA')
   const tamam = evraklar.filter((e) => e.tamam)
   const bekleyen = acik ? evraklar.filter((e) => !e.tamam) : []
   const bolum = (baslik: string, satirlar: string[]) => [baslik, CIZGI, ...satirlar, '']

@@ -188,7 +188,7 @@ for (let i = 0; i < 2_000; i++) {
   const d = {
     firma: 'ÖRNEK OTOMOTİV', marka: sec(['BMW', 'LAND ROVER', '']), model: sec(['X5 40D', undefined]), yil: sec(['2026', 2025, '']),
     sasi: sec(['WBA1', 'SAL1', '1FA1', 'JTM1', '']), tarih: sec(['01.12.2026', '']), beyanname: sec(['', '26341200IM000001']),
-    evrak: sec(['Açık', '']), evrakler, evraklerManuel: { T_ID: true },
+    evrak: sec(['Açık', '']), teslim: sec(['EXW', 'CIF', '']), evrakler, evraklerManuel: { T_ID: true },
   }
   portal.declarationsData = [d]
   portal.sendWhatsApp(0, 'decl')
