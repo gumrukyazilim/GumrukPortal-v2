@@ -1,4 +1,4 @@
-import { CircleCheck, FileClock, TriangleAlert, Warehouse } from 'lucide-react'
+import { CalendarClock, CalendarX2, CircleCheck, FileClock, Scale, TriangleAlert, Warehouse } from 'lucide-react'
 import { filtreKosulu, type AracSatiri, type Filtre } from '@/lib/arac'
 import { KADEME_DOLGU } from '@/lib/renk'
 import { cn } from '@/lib/utils'
@@ -11,6 +11,9 @@ interface Props {
 
 export function KpiKartlari({ satirlar, secili, onSec }: Props) {
   const say = (f: (s: AracSatiri) => boolean) => satirlar.filter(f).length
+
+  const bekleyen = satirlar.flatMap((s) => (s.kiymette && s.kiymetSuresi ? [s.kiymetSuresi.gun] : []))
+  const daralan = say((s) => s.sureAlinmayan && typeof s.kalanGun === 'number' && s.kalanGun <= 5)
 
   const kartlar = [
     {
@@ -52,30 +55,67 @@ export function KpiKartlari({ satirlar, secili, onSec }: Props) {
     },
   ]
 
+  const seritler = [
+    {
+      filtre: 'kiymette' as const,
+      baslik: 'Kıymette Bekleyen',
+      ikon: Scale,
+      renk: 'text-violet-700 dark:text-violet-300',
+      alt: bekleyen.length ? `En uzun bekleyen ${Math.max(...bekleyen)} gün` : 'Bekleyen yok',
+    },
+    {
+      filtre: 'sureAlinmayan' as const,
+      baslik: 'Süresi Alınmayan',
+      ikon: CalendarX2,
+      renk: 'text-amber-700 dark:text-amber-300',
+      alt: `${daralan} tanesinde 5 gün veya daha az kaldı`,
+    },
+    {
+      filtre: 'yaklasanTescil' as const,
+      baslik: 'Yaklaşan Tescil',
+      ikon: CalendarClock,
+      renk: 'text-orange-700 dark:text-orange-300',
+      alt: '30 Nisan sınırına 60 gün veya daha az',
+    },
+  ]
+
+  const dugme = (filtre: Filtre) => ({
+    type: 'button' as const,
+    'aria-pressed': secili === filtre,
+    onClick: () => onSec(secili === filtre ? 'tumu' : filtre),
+  })
+  const sinif = (filtre: Filtre) =>
+    cn(
+      'min-w-0 cursor-pointer rounded-xl border bg-card text-left transition-colors outline-none hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring',
+      secili === filtre && 'border-primary ring-1 ring-primary hover:border-primary',
+    )
+
   return (
-    <section aria-label="Özet" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {kartlar.map(({ filtre, baslik, ikon: Ikon, renk, alt }) => {
-        const aktif = secili === filtre
-        return (
-          <button
-            key={filtre}
-            type="button"
-            aria-pressed={aktif}
-            onClick={() => onSec(aktif ? 'tumu' : filtre)}
-            className={cn(
-              'cursor-pointer rounded-xl border bg-card p-4 text-left transition-colors outline-none hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring',
-              aktif && 'border-primary ring-1 ring-primary hover:border-primary',
-            )}
-          >
-            <span className="flex items-center justify-between text-sm text-muted-foreground">
+    <section aria-label="Özet" className="grid gap-3">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {kartlar.map(({ filtre, baslik, ikon: Ikon, renk, alt }) => (
+          <button key={filtre} {...dugme(filtre)} className={cn(sinif(filtre), 'flex flex-col p-4')}>
+            <span className="flex items-start justify-between gap-2 text-sm text-muted-foreground">
               {baslik}
-              <Ikon className={cn('size-4', renk)} aria-hidden="true" />
+              <Ikon className={cn('mt-0.5 size-4 shrink-0', renk)} aria-hidden="true" />
             </span>
             <span className="mt-2 block text-3xl font-semibold tracking-tight">{say(filtreKosulu(filtre))}</span>
             <span className="mt-1 block text-xs text-muted-foreground">{alt}</span>
           </button>
-        )
-      })}
+        ))}
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        {seritler.map(({ filtre, baslik, ikon: Ikon, renk, alt }) => (
+          <button key={filtre} {...dugme(filtre)} className={cn(sinif(filtre), 'flex items-center gap-3 px-4 py-2.5')}>
+            <Ikon className={cn('size-4 shrink-0', renk)} aria-hidden="true" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm">{baslik}</span>
+              <span className="block text-xs text-muted-foreground">{alt}</span>
+            </span>
+            <span className="text-xl font-semibold tabular-nums">{say(filtreKosulu(filtre))}</span>
+          </button>
+        ))}
+      </div>
     </section>
   )
 }

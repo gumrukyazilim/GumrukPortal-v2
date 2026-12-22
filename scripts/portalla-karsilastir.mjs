@@ -26,12 +26,17 @@ const kod = [
   parca('window.getVehicleOrigin = function', '// ===== DİNAMİK ROZET RENDER MOTORU'),
   parca('window.bkGecerliTransferIdVar = function', 'window.bkEvrakKontrol = function'),
   parca('window.bkTutarNormalize = function', 'window.bkDovizNormalize'),
+  parca('window.MARKA_MENSE_MAP = [', '// Akıllı menşe motoru'),
+  parca('window.MENSE_FABRIKA = [', '// Yeşil menşe rozeti'),
+  parca('window.bkVinUlke = function', 'window.getMenseiFromVIN'),
+  parca('window.bkTransferNo = function', '// Transfer satırında kısa banka adı'),
+  parca('window.YAKIT_TAHRIK = {', '// GTİP yakıt sınıfıyla çelişiyorsa'),
 ].join('\n')
 const portal = vm.createContext({ console })
 portal.window = portal
 vm.runInContext(kod, portal)
 
-const paket = await rolldown({ input: ['arac', 'bicim', 'ardiye'].map((m) => yol(`../src/lib/${m}.ts`)) })
+const paket = await rolldown({ input: ['arac', 'bicim', 'ardiye', 'kunye'].map((m) => yol(`../src/lib/${m}.ts`)) })
 const { output } = await paket.generate({ format: 'esm' })
 const yukle = async (ad) => {
   const { writeFileSync, mkdirSync } = await import('node:fs')
@@ -43,6 +48,7 @@ const yukle = async (ad) => {
 const v2 = await yukle('arac')
 const bicim = await yukle('bicim')
 const ardiye = await yukle('ardiye')
+const kunye = await yukle('kunye')
 
 let tohum = 20261221
 const rast = () => ((tohum = (tohum * 1103515245 + 12345) % 2147483648) / 2147483648)
@@ -96,6 +102,9 @@ for (let i = 0; i < 20_000; i++) {
     esit('ilk süre', e.ilkSureSonu, y.ilkSureSonu, d)
     esit('son tarih', e.klnSonTarih, y.sonTarih, d)
     if (!y.kiymette) esit('son gün', e.sonGun, y.sonGun, d)
+    const k = y.kiymetSuresi
+    if (d.kiymVv) esit('kıymet süresi', e.kiymGecen, k && (k.dondu ? k.gun : `${k.gun} Gün`), d)
+    else esit('kıymet süresi yok', null, k, d)
   }
   for (const r of v2.evrakDurumlari(d)) esit(`rozet ${r.tip}`, portal.bkAnaTabloRozetTamam(d, r.tip), r.tamam, d)
   const eskiRozet = portal.REGION_BADGES[portal.getVehicleOrigin(d.sasi, d.marka)].filter((r) => r !== 'TSE')
@@ -113,6 +122,34 @@ for (let g = 0; g <= 400; g++) {
 for (const s of ['166.119', '38500.5', '38.500,00', '38500', '1.234.567,89', '1,234,567.89', '12,5', '0', '']) {
   const eski = portal.bkTutarNormalize(s)
   esit('sayı', eski === '' ? null : Number(eski), bicim.sayiOku(s), s)
+}
+
+// Künye: menşe (her WMI ve 11. hane), yakıt tipi ve transfer listesi
+const HANE = 'ABCDEFGHJKLMNPRSTUVWXYZ0123456789'
+const wmiler = [...portal.MENSE_FABRIKA.flatMap((g) => [...g.wmi])]
+for (const a of HANE) for (const b of HANE) wmiler.push(`${a}${b}X`)
+wmiler.push('TRU', 'TSM', 'TMB', 'TMA', 'U5Y', 'U6Y', 'UU1')
+for (const w of wmiler) for (const h of HANE) {
+  const sasi = `${w}ZZZ12345`.slice(0, 10) + h + '123456'
+  esit('menşe', portal.bkVinUlke(sasi), kunye.sasidenMense(sasi), sasi)
+}
+for (const s of ['', 'WB', 'WBA123', 'ZFF1', undefined]) esit('menşe kısa', portal.bkVinUlke(s), kunye.sasidenMense(s), s)
+for (let i = 0; i < 5_000; i++) {
+  const d = {
+    yakitTahrikManuel: sec([undefined, undefined, '', 'DİZEL', 'GEÇERSİZ']),
+    yakitTahrik: sec([undefined, undefined, 'BENZİN-HİBRİT']),
+    yakitTuru: sec([undefined, '', 'Benzin', 'Dizel', 'Elektrikli', 'Hibrit', 'Dizel+Elektrikli', 'Benzin+LPG', 'Diesel / Electric', 'Petrol']),
+    hibritSinifi: sec([undefined, '', 'OVC-HEV', 'NOVC-HEV', '-']),
+    gtip: sec([undefined, '870360109000', '8703.70', '870323199000']),
+    tseSablon: sec([undefined, { 'tse-yakitTuru': 'Hibrit', 'tse-gtipNo': '870360' }]),
+    transferler: Array.from({ length: Math.floor(rast() * 4) }, () => ({
+      belgeId: sec(['', '26000000123456789012345/1', '26000000123456789012345', '999999999999999999', '2026-12345', undefined]),
+      tutar: sec(['', '1000', '2500.5']), tarih: sec(['', '01.12.2026']), bankaAdi: sec(['', 'ÖRNEK BANKASI']), not: sec(['', 'ref'])
+    })),
+  }
+  esit('yakıt', portal.getAracYakitTuru(d).etiket, kunye.yakitTipi(d), d)
+  const ozet = (l) => l.map((t) => [t.belgeId, t.tutar, t.tarih, t.not].map((x) => x || '').join('|')).join(' ; ')
+  esit('transferler', ozet([...portal.bkTransferTekil(d.transferler)]), ozet(v2.transferleriBul(d)), d.transferler)
 }
 
 console.log(`${sayi} karşılaştırma, ${farklar.length} fark`)

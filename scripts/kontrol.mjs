@@ -1,28 +1,185 @@
-// Derlemeden önce çalışır: v2 kaynak kodunda Firebase'e yazma yolu olmadığını denetler.
+// Derlemeden önce çalışır: v2 kaynak kodunda veri YAZABİLECEK bir yol olmadığını denetler.
+// Yalnız izin verilenler geçer: Firebase okuma işlevleri ve ardiye tarifesini okuyan tek Apps Script
+// adresi. Yeni bir okuma gerekirse aşağıdaki listelere bilerek eklenir.
+// Kuralların kendisi scripts/kontrol-test.mjs ile sınanır.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { parseSync } from 'vite'
 
-const kok = fileURLToPath(new URL('../src', import.meta.url))
-const dosyalar = readdirSync(kok, { recursive: true }).filter((d) => /\.tsx?$/.test(d))
-const IZINLI = { 'firebase/database': ['get', 'getDatabase', 'onValue', 'ref'] }
-const sorunlar = []
+const FIREBASE = {
+  'firebase/app': ['initializeApp'],
+  'firebase/auth': ['getAuth', 'onAuthStateChanged', 'signInWithEmailAndPassword'],
+  'firebase/database': ['get', 'getDatabase', 'onValue', 'ref'],
+}
+/** Ağdan okunabilecek adresler ve bunları çağırabilen dosya. Apps Script yalnız `action` ile okunur. */
+const OKUMA = [{ dosya: 'data/kaynak.ts', yol: /^\/macros\/s\/[\w-]+\/exec$/, action: 'tarifeGetir' }]
+const SUNUCULAR = [
+  'gumrukyazilim.github.io', // mevcut portala bağlantı
+  'example.com', // örnek veri
+  'gumruk-portal-default-rtdb.europe-west1.firebasedatabase.app', // yalnız Firebase SDK ayarı
+]
+const VERITABANI = 'https://gumruk-portal-default-rtdb.europe-west1.firebasedatabase.app'
 
-for (const d of dosyalar) {
-  const kod = readFileSync(join(kok, d), 'utf8')
-  for (const [ifade, liste, modul] of kod.matchAll(/import\s+([^;'"]*?)\s+from\s+['"](firebase\/[^'"]+)['"]/g)) {
-    const izinli = IZINLI[modul]
-    if (modul.startsWith('firebase/firestore')) sorunlar.push(`${d}: ${ifade}`)
-    if (!izinli) continue
-    const adlar = liste.replace(/[{}]/g, '').split(',').map((x) => x.trim()).filter(Boolean)
-    for (const ad of adlar) if (!izinli.includes(ad)) sorunlar.push(`${d}: ${modul} içinden "${ad}" yasak`)
+const YASAK_ADLAR = new Set([
+  'XMLHttpRequest', 'WebSocket', 'WebTransport', 'EventSource', 'RTCPeerConnection', 'Worker', 'SharedWorker',
+  'Request', 'Image', 'eval', 'Function', 'importScripts', 'google',
+])
+const YASAK_UYELER = new Set([
+  ...YASAK_ADLAR, 'fetch', 'sendBeacon', 'serviceWorker', 'createElement', 'createElementNS', 'innerHTML', 'outerHTML',
+  'insertAdjacentHTML', 'write', 'writeln', 'srcdoc', 'submit', 'requestSubmit',
+])
+const YASAK_ETIKETLER = new Set(['script', 'iframe', 'img', 'image', 'object', 'embed', 'link', 'video', 'audio', 'source'])
+const YASAK_OZELLIKLER = new Set(['dangerouslySetInnerHTML', 'action', 'formAction', 'srcDoc', 'ping'])
+const GENEL_NESNELER = new Set(['window', 'globalThis', 'self', 'document', 'navigator', 'top', 'parent'])
+
+/** Metnin içindeki her adresi denetler; izin verilmeyenleri döndürür. */
+function yasakAdresler(metin, dosya) {
+  const sorun = []
+  for (const [ham] of metin.matchAll(/(?:https?:|wss?:)?\/\/[^\s'"`<>]+/gi)) {
+    let u
+    try {
+      u = new URL(ham, 'https://gecersiz.invalid')
+    } catch {
+      sorun.push(ham)
+      continue
+    }
+    const okuma = OKUMA.some(
+      (o) =>
+        o.dosya === dosya && u.protocol === 'https:' && u.hostname === 'script.google.com' && o.yol.test(u.pathname) &&
+        [...u.searchParams.keys()].join() === 'action' && u.searchParams.get('action') === o.action,
+    )
+    if (okuma) continue
+    if (u.hostname.endsWith('firebasedatabase.app') ? ham !== VERITABANI : !SUNUCULAR.includes(u.hostname)) sorun.push(ham)
   }
-  if (/import\(\s*['"]firebase\//.test(kod)) sorunlar.push(`${d}: firebase dinamik içe aktarma yasak`)
-  if (/firebasedatabase\.app[^'"]*\.json/.test(kod)) sorunlar.push(`${d}: REST erişimi yasak`)
+  // Adresi parçalayarak kurma denemeleri
+  if (!sorun.length && !/^https:\/\/script\.google\.com\//.test(metin) && /script\.google|macros\/s\/|googleusercontent|googleapis/i.test(metin)) {
+    sorun.push(metin.slice(0, 80))
+  }
+  return sorun
 }
 
-if (sorunlar.length) {
-  console.error('Salt okunur kuralı ihlal edildi:\n' + sorunlar.join('\n'))
-  process.exit(1)
+/** Tek dosyayı denetler; sorunları "dosya:satır: açıklama" olarak döndürür. */
+export function denetle(kod, dosya) {
+  const sonuc = parseSync(dosya, kod)
+  const satir = (n) => kod.slice(0, n.start).split('\n').length
+  const sorunlar = []
+  const ekle = (n, m) => sorunlar.push(`${dosya}:${satir(n)}: ${m}`)
+  if (sonuc.errors.length) return [`${dosya}: çözümlenemedi (${sonuc.errors[0].message})`]
+
+  // Dosyanın en üstündeki `const AD = 'metin'` tanımları; fetch yalnız bunlarla çağrılabilir.
+  const sabitler = new Map()
+  for (const n of sonuc.program.body) {
+    if (n.type !== 'VariableDeclaration' || n.kind !== 'const') continue
+    for (const d of n.declarations) {
+      if (d.id.type === 'Identifier' && d.init?.type === 'Literal' && typeof d.init.value === 'string') sabitler.set(d.id.name, d.init.value)
+    }
+  }
+
+  const izinliFetch = new Set()
+  function fetchDenetle(n) {
+    const [adres, ayar] = n.arguments
+    const url = adres?.type === 'Identifier' ? sabitler.get(adres.name) : undefined
+    const kaynakVar = OKUMA.some((o) => o.dosya === dosya)
+    if (!kaynakVar || !url?.startsWith('https://script.google.com/') || yasakAdresler(url, dosya).length) {
+      return ekle(n, 'fetch yalnız izinli okuma adresini taşıyan sabitle çağrılabilir')
+    }
+    const ayarUygun =
+      !ayar ||
+      (ayar.type === 'ObjectExpression' &&
+        ayar.properties.every((p) => p.type === 'Property' && !p.computed && p.key.name === 'signal'))
+    if (!ayarUygun || n.arguments.length > 2) return ekle(n, 'fetch ayarında yalnız "signal" kullanılabilir (method, body vb. yasak)')
+    izinliFetch.add(n.callee)
+  }
+
+  function modulDenetle(n, modul, adlar) {
+    if (/^(https?:)?\/\//.test(modul)) return ekle(n, `uzak modül yasak: ${modul}`)
+    if (/^(axios|ky|got|superagent|jquery|node-fetch|undici|firebase-admin|@firebase\/)/.test(modul)) return ekle(n, `modül yasak: ${modul}`)
+    if (modul !== 'firebase' && !modul.startsWith('firebase/')) return
+    const izinli = FIREBASE[modul]
+    if (!izinli) return ekle(n, `modül yasak: ${modul}`)
+    if (!adlar) return ekle(n, `${modul} yalnız adıyla içe aktarılabilir`)
+    for (const ad of adlar) if (!izinli.includes(ad)) ekle(n, `${modul} içinden "${ad}" yasak`)
+  }
+
+  function gez(n, ust, anahtar) {
+    if (Array.isArray(n)) return n.forEach((x) => gez(x, ust, anahtar))
+    if (!n || typeof n.type !== 'string') return
+    switch (n.type) {
+      case 'ImportDeclaration':
+        modulDenetle(n, n.source.value, n.specifiers.every((s) => s.type === 'ImportSpecifier')
+          ? n.specifiers.map((s) => s.imported.name ?? s.imported.value) : null)
+        return
+      case 'ExportNamedDeclaration':
+      case 'ExportAllDeclaration':
+        if (n.source) modulDenetle(n, n.source.value, null)
+        break
+      case 'ImportExpression':
+        if (n.source.type !== 'Literal') ekle(n, 'adresi değişken olan import() yasak')
+        else modulDenetle(n, String(n.source.value), null)
+        break
+      case 'CallExpression':
+        if (n.callee.type === 'Identifier' && n.callee.name === 'fetch') fetchDenetle(n)
+        break
+      case 'Identifier': {
+        const yalnizAd =
+          (ust?.type === 'MemberExpression' && anahtar === 'property' && !ust.computed) ||
+          (ust?.type === 'Property' && anahtar === 'key' && !ust.computed && !ust.shorthand) ||
+          ust?.type?.startsWith('TS')
+        if (yalnizAd) break
+        if (n.name === 'fetch' && !izinliFetch.has(n)) ekle(n, 'fetch başka ada bağlanamaz veya aktarılamaz')
+        if (YASAK_ADLAR.has(n.name)) ekle(n, `"${n.name}" yasak`)
+        break
+      }
+      case 'MemberExpression': {
+        const ad = n.computed ? (n.property.type === 'Literal' ? String(n.property.value) : null) : n.property.name
+        if (ad !== null && YASAK_UYELER.has(ad)) ekle(n, `".${ad}" yasak`)
+        if (ad === null && n.object.type === 'Identifier' && GENEL_NESNELER.has(n.object.name)) ekle(n, `${n.object.name}[…] ile dolaylı erişim yasak`)
+        break
+      }
+      case 'ObjectPattern':
+        for (const p of n.properties) if (YASAK_UYELER.has(p.key?.name ?? p.key?.value)) ekle(p, `"${p.key.name ?? p.key.value}" yasak`)
+        break
+      case 'JSXOpeningElement':
+        if (YASAK_ETIKETLER.has(n.name.name)) ekle(n, `<${n.name.name}> yasak (adresi istek gönderir)`)
+        break
+      case 'JSXAttribute':
+        if (YASAK_OZELLIKLER.has(n.name.name)) ekle(n, `"${n.name.name}" özelliği yasak`)
+        break
+      case 'Literal':
+      case 'JSXText':
+        if (typeof n.value === 'string') for (const a of yasakAdresler(n.value, dosya)) ekle(n, `izinsiz adres: ${a}`)
+        break
+      case 'TemplateElement':
+        for (const a of yasakAdresler(n.value.cooked ?? n.value.raw, dosya)) ekle(n, `izinsiz adres: ${a}`)
+        break
+    }
+    for (const [k, v] of Object.entries(n)) if (v && typeof v === 'object') gez(v, n, k)
+  }
+  gez(sonuc.program)
+  return sorunlar
 }
-console.log(`Salt okunur denetimi: ${dosyalar.length} dosya, sorun yok.`)
+
+/** index.html: satır içi betikler de aynı kurallardan geçer; dış kaynak yüklenemez. */
+export function htmlDenetle(html) {
+  const sorunlar = yasakAdresler(html, 'index.html').map((a) => `index.html: izinsiz adres: ${a}`)
+  for (const [, nitelik, kod] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    const src = nitelik.match(/\bsrc\s*=\s*["']?([^"'\s>]+)/i)?.[1]
+    if (src && src !== '/src/main.tsx') sorunlar.push(`index.html: betik yasak: ${src}`)
+    if (kod.trim()) sorunlar.push(...denetle(kod, 'index.html.js'))
+  }
+  if (/<(iframe|form|img|object|embed)\b|\son\w+\s*=/i.test(html)) sorunlar.push('index.html: yasak etiket veya olay niteliği')
+  return sorunlar
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const kok = fileURLToPath(new URL('../src', import.meta.url))
+  const dosyalar = readdirSync(kok, { recursive: true }).map((d) => d.replaceAll('\\', '/')).filter((d) => /\.[cm]?[jt]sx?$/.test(d))
+  const sorunlar = dosyalar.flatMap((d) => denetle(readFileSync(join(kok, d), 'utf8'), d))
+  sorunlar.push(...htmlDenetle(readFileSync(new URL('../index.html', import.meta.url), 'utf8')))
+  if (sorunlar.length) {
+    console.error('Salt okunur kuralı ihlal edildi:\n' + sorunlar.join('\n'))
+    process.exit(1)
+  }
+  console.log(`Salt okunur denetimi: ${dosyalar.length} dosya ve index.html, sorun yok.`)
+}

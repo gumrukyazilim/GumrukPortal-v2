@@ -1,0 +1,77 @@
+// Salt okunur kilidinin kendisini sınar: yazma denemeleri yakalanmalı, izinli okuma geçmeli.
+import { readFileSync } from 'node:fs'
+import { denetle, htmlDenetle } from './kontrol.mjs'
+
+const K = 'data/kaynak.ts'
+const GAS = 'https://script.google.com/macros/s/ORNEK_kimlik-1/exec'
+const OKU = `const U = '${GAS}?action=tarifeGetir'\n`
+
+const YASAK = {
+  'firebase set': [`import { set } from 'firebase/database'`],
+  'firebase takma ad': [`import { update as get } from 'firebase/database'`],
+  'firebase tümü': [`import * as f from 'firebase/database'`],
+  'firebase yeniden dışa aktarma': [`export * from 'firebase/database'`],
+  'firebase dinamik': [`import('firebase/database')`],
+  'firebase storage': [`import { uploadBytes } from 'firebase/storage'`],
+  'firebase iç paket': [`import { set } from '@firebase/database'`],
+  'firebase hesap açma': [`import { createUserWithEmailAndPassword } from 'firebase/auth'`],
+  'firebase REST': [`const a = 'https://gumruk-portal-default-rtdb.europe-west1.firebasedatabase.app/x.json'`],
+  'GAS yazma eylemi': [`const U = '${GAS}?action=tarifeKaydet'\nfetch(U)`, K],
+  'GAS ek parametre': [`const U = '${GAS}?action=tarifeGetir&sil=1'\nfetch(U)`, K],
+  'GAS eylemsiz': [`const U = '${GAS}'\nfetch(U)`, K],
+  'GAS POST': [`${OKU}fetch(U, { method: 'POST' })`, K],
+  'GAS gövde': [`${OKU}fetch(U, { signal, body: x })`, K],
+  'GAS ayar değişkeni': [`${OKU}fetch(U, ayar)`, K],
+  'GAS ayar yayma': [`${OKU}fetch(U, { ...ayar })`, K],
+  'GAS adres birleştirme': [`${OKU}fetch(U + '&x=1')`, K],
+  'GAS şablon metin': [`${OKU}fetch(\`\${U}&x=1\`)`, K],
+  'GAS başka dosyada': [`${OKU}fetch(U)`, 'lib/x.ts'],
+  'GAS bağlantı': [`const x = <a href="${GAS}?action=sil">Sil</a>`],
+  'GAS pencere': [`window.open('${GAS}?action=sil')`],
+  'GAS parçalı adres': [`const a = 'script.google' + '.com'`],
+  'fetch takma ad': [`${OKU}const f = fetch\nf(U)`, K],
+  'window.fetch': [`${OKU}window.fetch(U)`, K],
+  "window['fetch']": [`window['fetch'](x)`],
+  'dolaylı erişim': [`window['fe' + 'tch'](x)`],
+  'fetch ayrıştırma': [`const { fetch: f } = window`],
+  'yerel const fetch adresi': [`function a(U) { fetch(U) }`, K],
+  XMLHttpRequest: [`new XMLHttpRequest()`],
+  sendBeacon: [`navigator.sendBeacon('/x', y)`],
+  WebSocket: [`new WebSocket(x)`],
+  Image: [`new Image().src = x`],
+  'script ekleme': [`document.createElement('script')`],
+  innerHTML: [`el.innerHTML = x`],
+  dangerouslySetInnerHTML: [`const x = <div dangerouslySetInnerHTML={{ __html: y }} />`],
+  'form action': [`const x = <form action={y} />`],
+  iframe: [`const x = <iframe src={y} />`],
+  img: [`const x = <img src={y} />`],
+  eval: [`eval(x)`],
+  'başka sunucu': [`const a = 'https://baska-sunucu.com/api'`],
+  'protokolsüz adres': [`const a = '//baska-sunucu.com/api'`],
+  axios: [`import axios from 'axios'`],
+  'değişken import': [`import(x)`],
+}
+const IZINLI = {
+  'tarife okuma': [`${OKU}fetch(U)`, K],
+  'tarife okuma + iptal': [`${OKU}fetch(U, { signal: iptal.signal })`, K],
+  'firebase okuma': [`import { get, getDatabase, onValue, ref } from 'firebase/database'`],
+  'veriden bağlantı': [`const x = <a href={evrakLink}>Klasör</a>`],
+  'form onSubmit': [`const x = <form onSubmit={gonder} />`],
+  'portal bağlantısı': [`window.open('https://gumrukyazilim.github.io/GumrukPortal/')`],
+}
+
+const hatalar = []
+for (const [ad, [kod, dosya = 'x.tsx']] of Object.entries(YASAK)) if (!denetle(kod, dosya).length) hatalar.push(`KAÇTI: ${ad}`)
+for (const [ad, [kod, dosya = 'x.tsx']] of Object.entries(IZINLI)) {
+  const s = denetle(kod, dosya)
+  if (s.length) hatalar.push(`YANLIŞ ALARM: ${ad} → ${s.join('; ')}`)
+}
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+for (const ek of [`<script src="https://x.com/a.js"></script>`, `<script>fetch(x)</script>`, `<iframe src="/x"></iframe>`]) {
+  if (!htmlDenetle(html + ek).length) hatalar.push(`KAÇTI: html ${ek}`)
+}
+if (hatalar.length) {
+  console.error(hatalar.join('\n'))
+  process.exit(1)
+}
+console.log(`Kilit sınaması: ${Object.keys(YASAK).length + 3} yazma denemesi yakalandı, ${Object.keys(IZINLI).length} izinli kullanım geçti.`)

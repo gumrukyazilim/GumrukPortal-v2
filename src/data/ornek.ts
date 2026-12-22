@@ -39,6 +39,13 @@ export function ornekAraclar(bugun: Date): Arac[] {
       fatura: i % 2 ? fatura : sayiTR(fatura),
       teslim: i % 6 === 0 ? 'EXW' : 'CIF',
       ozetBeyan: `ORNEK-OB-${1000 + i}`,
+      gonderici: 'ÖRNEK AUTOHAUS GMBH',
+      gtip: wmi === 'WAU' ? '870380109000' : '870323199000',
+      yakitTuru: wmi === 'WAU' ? 'Elektrikli' : 'Benzin',
+      brut: String(990_000_000_000_101 + i),
+      net: sayiTR(1_850 + (i % 9) * 35),
+      motorNo: `ORNEKMTR${1000 + i}`,
+      mensei: '004 — ALMANYA',
       evrakLink: i % 7 === 6 ? '' : 'https://example.com/ornek-evrak-klasoru',
     }
   }
@@ -51,7 +58,17 @@ export function ornekAraclar(bugun: Date): Arac[] {
       evrakler: { TSE: tse, ATR: i % 2 === 0, COC: gun > 15, ONAY: gun > 25, IMEI: i % 3 !== 0 },
     }
     if (gun > 25) Object.assign(d.evrakler!, { COO: true, ART44: true, EORI: true })
-    if (gun > 40) d.transferler = [{ belgeId: `2026${10_000 + i}` }]
+    if (gun > 40) {
+      d.transferler = [
+        { belgeId: `2026${10_000 + i}`, tutar: '40000', doviz: 'EUR', tarih: once(gun + 6), bankaAdi: 'ÖRNEK BANKASI', subeAdi: 'DEMO' },
+        { belgeId: `2026${20_000 + i}`, tutar: '12500.50', doviz: 'EUR', tarih: once(gun + 2) },
+      ]
+      Object.assign(d, {
+        bilgeBankaKodu: '000000000000', tirPlaka: '34 ORNEK 01', tirUlke: 'TÜRKİYE', girisGumrukKodu: '220200',
+        atrNo: `A 00${1000 + i}`, atrTarih: once(gun + 3), btkYaziNo: `ORNEK-BTK-${i}`, mrnNo: `ORNEK-MRN-${i}`,
+        faturaNo: `ORNEK-F-${i}`, faturaTarih: once(gun + 8),
+      })
+    }
     if (gun > 50) d.navlunTutar = '1500'
     if (tse > 0) d.tseBasvuruNo = `ORNEK-${2000 + i}`
     if (tse === 2) {
@@ -62,7 +79,14 @@ export function ornekAraclar(bugun: Date): Arac[] {
     if (gun > 60) d.antTarih = once(gun - 40)
     if (gun > 30 && i % 5 === 0) {
       d.kiymVv = once(gun - 22)
-      if (i % 2) d.kiymGt = once(gun - 28)
+      d.kiymetYaziNo1 = `ORNEK-KY-${i}`
+      if (i % 2) {
+        d.kiymGt = once(gun - 28)
+        d.kiymetGelenCevap = `ORNEK-CVP-${i}`
+      } else if (gun > 60) {
+        d.kiymetYaziNo2 = `ORNEK-TKT-${i}`
+        d.tekitTarih = once(gun - 40)
+      }
       d.kiymet = sayiTR(MODELLER[i % MODELLER.length][3] + 9_400)
     }
     if (i % 4 === 2) d.not = 'Örnek not: Yedek anahtar ve servis kitapçığı araçla birlikte teslim alındı.'
@@ -80,6 +104,7 @@ export function ornekAraclar(bugun: Date): Arac[] {
       evrak: 'Kapalı',
       kapanisTarih: once(gun - 24),
       beynmCif: once(gun - 21),
+      ...(j % 3 === 2 && { kiymVv: once(gun - 5), kiymGt: once(gun - 14), kiymetYaziNo1: `ORNEK-KY-K${j}` }),
       beyanname: `ORNEK-BYN-${5000 + j}`,
       kiymet: ['K.YOK', '0', sayiTR(matrah / 50 + 5_000)][j % 3],
       evrakler: { TSE: 2, ATR: true, COC: true, ONAY: true, IMEI: true },

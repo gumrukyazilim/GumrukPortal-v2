@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/kontrol.mjs && tsc -b && vite build",
+    "build": "node scripts/kontrol-test.mjs && node scripts/kontrol.mjs && tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "karsilastir": "node scripts/portalla-karsilastir.mjs"

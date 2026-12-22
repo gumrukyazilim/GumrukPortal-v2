@@ -1,17 +1,20 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check, ExternalLink, FolderOpen, Minus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { KADEME_ARALIK, sicramayaKalan } from '@/lib/ardiye'
-import { evrakDurumlari, type AracSatiri } from '@/lib/arac'
+import { evrakDurumlari, transferleriBul, type AracSatiri } from '@/lib/arac'
 import { guvenliLink, kiymetGoster, paraYaz, sayiOku, tarihGoster } from '@/lib/bicim'
-import { KADEME_TON, kalanGunMetni, kalanGunTonu } from '@/lib/renk'
+import { girisGumrugu, menseUlke, yakitTipi } from '@/lib/kunye'
+import { KADEME_TON, kalanGunMetni, kalanGunTonu, kiymetSuresiMetni } from '@/lib/renk'
+import type { Arac, Transfer } from '@/lib/tipler'
 import { DurumRozeti, KademeCubugu, Rozet, TseRozeti } from './rozet'
 import { SasiNo } from './sasi-no'
 
 function Bolum({ baslik, children }: { baslik: string; children: ReactNode }) {
   return (
-    <section className="border-t px-5 py-4">
+    <section className="border-t px-5 first:border-t-0 py-4">
       <h3 className="mb-3 text-xs font-medium text-muted-foreground">{baslik}</h3>
       {children}
     </section>
@@ -22,9 +25,33 @@ function Satir({ ad, children }: { ad: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-1">
       <dt className="shrink-0 text-muted-foreground">{ad}</dt>
-      <dd className="text-right break-words tabular-nums">{children || '—'}</dd>
+      <dd className="min-w-0 text-right break-words tabular-nums">{children || '—'}</dd>
     </div>
   )
+}
+
+/** "No / tarih" çiftini tek satırda gösterir; ikisi de boşsa '' döner. */
+const noTarih = (no: unknown, tarih?: unknown) =>
+  [String(no ?? '').trim(), tarihGoster(tarih)].filter(Boolean).join(' / ')
+
+function netAgirlik(d: Arac): string {
+  const ham = [d.net, d.netAgirlik, d.tseSablon?.['tse-netAgirlik']].find((v) => String(v ?? '').trim())
+  const n = sayiOku(ham)
+  return n ? `${n.toLocaleString('tr-TR')} kg` : ''
+}
+
+/** Portalın eskiden kendiliğinden yazdığı 1.850 € navlun gerçek tutar sayılmaz. */
+function navlunTutari(d: Arac): string {
+  const n = sayiOku(d.navlunTutar)
+  const sigorta = sayiOku(d.sigortaTutar)
+  if (!n || (n === 1850 && !d.navlunFaturaNo && (!sigorta || sigorta === 50))) return ''
+  return paraYaz(n, '€', true)
+}
+
+const transferTutari = (t: Transfer) => {
+  const n = sayiOku(t.tutar)
+  if (n === null) return 'Tutar yok'
+  return `${n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${t.doviz || 'EUR'}`
 }
 
 const VERGILER = [
@@ -44,47 +71,17 @@ const BELGELER = [
   ['cocTrUrl', 'CoC (Türkçe)'],
 ] as const
 
-function Icerik({ satir, tarifeYedek }: { satir: AracSatiri; tarifeYedek: boolean }) {
-  const d = satir.arac
-  const evrakLink = guvenliLink(d.evrakLink)
-  const vergiler = VERGILER.filter(([k]) => sayiOku(d[k]) !== null)
-  const toplamVar = sayiOku(d.toplamVergi) !== null
-  const belgeler = BELGELER.flatMap(([k, ad]) => {
-    const link = guvenliLink(d[k])
-    return link ? [{ ad, link }] : []
-  })
-  const sicrama = satir.gecenGun === null ? null : sicramayaKalan(satir.gecenGun)
+interface SekmeProps {
+  satir: AracSatiri
+  tarifeYedek: boolean
+}
 
+function GenelSekmesi({ satir, tarifeYedek }: SekmeProps) {
+  const d = satir.arac
+  const sicrama = satir.gecenGun === null ? null : sicramayaKalan(satir.gecenGun)
+  const k = satir.kiymetSuresi
   return (
     <>
-      <SheetHeader className="gap-1 p-5 pr-12">
-        <SheetTitle className="text-lg">
-          {[d.marka, d.model].filter(Boolean).join(' ') || 'Araç'} {d.yil ? `(${d.yil})` : ''}
-        </SheetTitle>
-        <SheetDescription>
-          {d.firma || 'Firma yok'}
-        </SheetDescription>
-        <SasiNo key={satir.id} sasi={d.sasi} className="text-sm" />
-        <div className="mt-2 flex flex-wrap gap-2">
-          <DurumRozeti satir={satir} />
-          {satir.yaklasanTescil && <Rozet ton="turuncu">Tescil sınırı yaklaşıyor</Rozet>}
-        </div>
-      </SheetHeader>
-
-      <div className="px-5 pb-4">
-        {evrakLink ? (
-          <Button asChild className="w-full">
-            <a href={evrakLink} target="_blank" rel="noopener noreferrer">
-              <FolderOpen /> Evrak klasörünü aç
-            </a>
-          </Button>
-        ) : (
-          <Button className="w-full" disabled>
-            <FolderOpen /> Evrak klasörü bağlı değil
-          </Button>
-        )}
-      </div>
-
       {satir.gecenGun !== null && (
         <Bolum baslik="Ardiye">
           <div className="flex items-end justify-between gap-4">
@@ -108,32 +105,152 @@ function Icerik({ satir, tarifeYedek }: { satir: AracSatiri; tarifeYedek: boolea
         <dl>
           <Satir ad="Geliş">{tarihGoster(d.tarih)}</Satir>
           {satir.ilkSureSonu && <Satir ad="İlk süre sonu">{satir.ilkSureSonu}</Satir>}
-          {d.ekSure && <Satir ad="Ek süre">{tarihGoster(d.ekSure)}</Satir>}
-          {d.antTarih && <Satir ad="Antrepo">{tarihGoster(d.antTarih)}</Satir>}
-          {d.kiymVv && <Satir ad="Kıymete veriliş">{tarihGoster(d.kiymVv)}</Satir>}
-          {d.kiymGt && <Satir ad="Kıymetten geliş">{tarihGoster(d.kiymGt)}</Satir>}
-          {satir.sonGun && <Satir ad="Son gün">{satir.sonGun}</Satir>}
+          <Satir ad="Ek süre">{tarihGoster(d.ekSure)}</Satir>
+          <Satir ad="Antrepo">{tarihGoster(d.antTarih)}</Satir>
+          <Satir ad="Beyanname tescil">{tarihGoster(d.beynmCif)}</Satir>
+          {satir.sonGun && <Satir ad="Son gün">{satir.kiymette ? satir.sonTarih : satir.sonGun}</Satir>}
           {satir.kalanGun !== null && (
             <Satir ad="Kalan">
-              <Rozet ton={kalanGunTonu(satir)}>
-                {kalanGunMetni(satir)}
-              </Rozet>
+              <Rozet ton={kalanGunTonu(satir)}>{kalanGunMetni(satir)}</Rozet>
             </Satir>
           )}
           {d.kapanisTarih && <Satir ad="Kapanış">{tarihGoster(d.kapanisTarih)}</Satir>}
         </dl>
       </Bolum>
 
-      <Bolum baslik="TSE ve belgeler">
+      <Bolum baslik="Kıymet">
+        <dl>
+          <Satir ad="Kıymette geçen süre">
+            {k && <Rozet ton={k.gun < 0 ? 'kirmizi' : k.dondu ? 'notr' : 'mor'}>{kiymetSuresiMetni(k)}</Rozet>}
+          </Satir>
+          <Satir ad="Kıymete veriliş">{tarihGoster(d.kiymVv)}</Satir>
+          <Satir ad="Kıymetten geliş">{tarihGoster(d.kiymGt)}</Satir>
+          <Satir ad="1. yazı no">{d.kiymetYaziNo1}</Satir>
+          <Satir ad="2. yazı (tekit) no">{d.kiymetYaziNo2}</Satir>
+          <Satir ad="Tekit tarihi">{tarihGoster(d.tekitTarih)}</Satir>
+          <Satir ad="Gelen cevap no">{d.kiymetGelenCevap}</Satir>
+        </dl>
+      </Bolum>
+
+      <Bolum baslik="Araç ve eşya">
+        <dl>
+          <Satir ad="Renk">{d.renk}</Satir>
+          <Satir ad="Yakıt / tahrik">{yakitTipi(d)}</Satir>
+          <Satir ad="Gönderici">{d.gonderici}</Satir>
+          <Satir ad="GTİP">{d.gtip || d.tseSablon?.['tse-gtipNo']}</Satir>
+          <Satir ad="Özet beyan no">{d.ozetBeyan}</Satir>
+          <Satir ad="IMEI">{d.imei || d.brut}</Satir>
+          <Satir ad="Net ağırlık">{netAgirlik(d)}</Satir>
+          <Satir ad="Teslim şekli">{d.teslim || d.teslimSekli}</Satir>
+        </dl>
+      </Bolum>
+    </>
+  )
+}
+
+function BeyannameSekmesi({ satir }: SekmeProps) {
+  const d = satir.arac
+  const vergiler = VERGILER.filter(([k]) => sayiOku(d[k]) !== null)
+  const toplamVar = sayiOku(d.toplamVergi) !== null
+  const transferler = transferleriBul(d)
+  const banka = transferler.findLast((t) => t.bankaAdi)
+  // Portal gibi: transfer yokken kayda sızmış firma banka kodu araca aitmiş gibi gösterilmez.
+  const bankaKodu =
+    transferler.length > 0 || d.bilgeBankaKoduManuel || d.banka28Kilit
+      ? d.bilgeBankaKodu || transferler.find((t) => t.bilgeBankaKodu)?.bilgeBankaKodu
+      : ''
+  return (
+    <>
+      <Bolum baslik="Beyanname">
+        <dl>
+          <Satir ad="Beyanname no">{d.beyanname}</Satir>
+          <Satir ad="Motor no (kayıttaki)">{d.motorNo}</Satir>
+          <Satir ad="Menşe">{menseUlke(d)}</Satir>
+          <Satir ad="T2 / MRN no">{d.mrnNo}</Satir>
+          <Satir ad="Giriş gümrüğü">{girisGumrugu(d)}</Satir>
+          <Satir ad="Taşıyıcı plaka">{[d.tirPlaka || d.plaka, d.tirUlke].filter(Boolean).join(' · ')}</Satir>
+          <Satir ad="Kap adedi">1 (araç başına)</Satir>
+          <Satir ad="A.TR no / tarih">{noTarih(d.atrNo, d.atrTarih)}</Satir>
+          <Satir ad="BTK yazı no">{d.btkYaziNo}</Satir>
+        </dl>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Beyannameye yazılacak motor no, firmanın ÖTV muafiyetine göre değişir; mevcut portaldaki Beyanname Kartı'ndan alın.
+        </p>
+      </Bolum>
+
+      <Bolum baslik="Fatura ve navlun">
+        <dl>
+          <Satir ad="Fatura">{paraYaz(d.fatura, '€')}</Satir>
+          <Satir ad="Fatura no / tarih">{noTarih(d.faturaNo, d.faturaTarih || d.faturaTarihi)}</Satir>
+          <Satir ad="Kıymet">{kiymetGoster(d.kiymet)}</Satir>
+          <Satir ad="Navlun">{navlunTutari(d)}</Satir>
+          <Satir ad="Navlun faturası">{noTarih(d.navlunFaturaNo, d.navlunFaturaTarih)}</Satir>
+        </dl>
+      </Bolum>
+
+      <Bolum baslik="Banka ve transferler">
+        <dl>
+          <Satir ad="Banka">{d.banka28Kilit || [banka?.bankaAdi, banka?.subeAdi].filter(Boolean).join(' — ')}</Satir>
+          <Satir ad="BİLGE banka kodu">{bankaKodu}</Satir>
+        </dl>
+        {transferler.length === 0 ? (
+          <p className="mt-2 text-xs text-muted-foreground">Kayıtlı transfer yok.</p>
+        ) : (
+          <ul className="mt-2 grid gap-2">
+            {transferler.map((t, i) => (
+              <li key={i} className="rounded-lg border px-3 py-2 tabular-nums">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-medium">{transferTutari(t)}</span>
+                  <span className="text-xs text-muted-foreground">{tarihGoster(t.tarih)}</span>
+                </div>
+                <div className="mt-0.5 text-xs break-all text-muted-foreground">
+                  {t.belgeId ? `Belge ID: ${t.belgeId}` : t.not || 'Belge ID yok'}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Bolum>
+
+      <Bolum baslik="Vergi özeti">
+        <dl>
+          {vergiler.map(([k, ad]) => <Satir key={k} ad={ad}>{paraYaz(d[k], '₺', true)}</Satir>)}
+          {toplamVar && (
+            <div className="mt-2 border-t pt-2 font-medium">
+              <Satir ad="Toplam vergi">{paraYaz(d.toplamVergi, '₺', true)}</Satir>
+            </div>
+          )}
+        </dl>
+        {vergiler.length === 0 && !toplamVar && (
+          <p className="text-xs text-muted-foreground">Bu araç için kayıtlı vergi bilgisi yok.</p>
+        )}
+      </Bolum>
+    </>
+  )
+}
+
+function EvrakSekmesi({ satir }: SekmeProps) {
+  const d = satir.arac
+  const evrakLink = guvenliLink(d.evrakLink)
+  const belgeler = BELGELER.flatMap(([k, ad]) => {
+    const link = guvenliLink(d[k])
+    return link ? [{ ad, link }] : []
+  })
+  return (
+    <>
+      <Bolum baslik="TSE ve ULM">
         <dl>
           <Satir ad="TSE durumu"><TseRozeti tse={satir.tse} /></Satir>
           <Satir ad="TSE başvuru no">{d.tseBasvuruNo}</Satir>
-          <Satir ad="ULM rapor no">{d.ulmRaporNo}</Satir>
-          {d.tseBelgeNo && <Satir ad="TSE belge no">{d.tseBelgeNo}</Satir>}
-          {d.tseOnayTarihi && <Satir ad="TSE onayı">{tarihGoster(d.tseOnayTarihi)}</Satir>}
+          <Satir ad="TSE belge no">{d.tseBelgeNo}</Satir>
+          <Satir ad="TSE onayı">{tarihGoster(d.tseOnayTarihi)}</Satir>
+          <Satir ad="ULM rapor no / tarih">{noTarih(d.ulmRaporNo, d.ulmTarih)}</Satir>
         </dl>
+      </Bolum>
+
+      <Bolum baslik="Evraklar">
         {satir.acik && (
-          <ul className="mt-3 flex flex-wrap gap-1.5">
+          <ul className="flex flex-wrap gap-1.5">
             {evrakDurumlari(d).map((e) => (
               <li key={e.tip}>
                 <Rozet ton={e.tamam ? 'yesil' : 'notr'}>
@@ -156,23 +273,17 @@ function Icerik({ satir, tarifeYedek }: { satir: AracSatiri; tarifeYedek: boolea
             ))}
           </ul>
         )}
-      </Bolum>
-
-      <Bolum baslik="Tutar ve vergi">
-        <dl>
-          <Satir ad="Fatura">{paraYaz(d.fatura, '€')}</Satir>
-          {kiymetGoster(d.kiymet) && <Satir ad="Kıymet">{kiymetGoster(d.kiymet)}</Satir>}
-          {d.beyanname && <Satir ad="Beyanname">{d.beyanname}</Satir>}
-          {vergiler.map(([k, ad]) => <Satir key={k} ad={ad}>{paraYaz(d[k], '₺', true)}</Satir>)}
-          {toplamVar && (
-            <div className="mt-2 border-t pt-2 font-medium">
-              <Satir ad="Toplam vergi">{paraYaz(d.toplamVergi, '₺', true)}</Satir>
-            </div>
+        <Button asChild={!!evrakLink} disabled={!evrakLink} className="mt-3 w-full">
+          {evrakLink ? (
+            <a href={evrakLink} target="_blank" rel="noopener noreferrer">
+              <FolderOpen /> Evrak klasörünü aç
+            </a>
+          ) : (
+            <>
+              <FolderOpen /> Evrak klasörü bağlı değil
+            </>
           )}
-        </dl>
-        {vergiler.length === 0 && !toplamVar && (
-          <p className="mt-2 text-xs text-muted-foreground">Bu araç için kayıtlı vergi bilgisi yok.</p>
-        )}
+        </Button>
       </Bolum>
 
       <Bolum baslik="Not">
@@ -182,6 +293,12 @@ function Icerik({ satir, tarifeYedek }: { satir: AracSatiri; tarifeYedek: boolea
   )
 }
 
+const SEKMELER = [
+  { id: 'genel', ad: 'Genel', ek: ' / Süreler', Icerik: GenelSekmesi },
+  { id: 'beyanname', ad: 'Beyanname', ek: ' / Maliyet', Icerik: BeyannameSekmesi },
+  { id: 'evrak', ad: 'TSE', ek: ' / Evraklar', Icerik: EvrakSekmesi },
+]
+
 interface Props {
   satir: AracSatiri | null
   acik: boolean
@@ -190,10 +307,42 @@ interface Props {
 }
 
 export function AracCekmecesi({ satir, acik, tarifeYedek, onKapat }: Props) {
+  // Seçili sekme araçlar arasında gezerken korunur.
+  const [sekme, setSekme] = useState(SEKMELER[0].id)
+  const d = satir?.arac
   return (
     <Sheet open={acik} onOpenChange={(a) => !a && onKapat()}>
-      <SheetContent className="gap-0 overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-md">
-        {satir && <Icerik satir={satir} tarifeYedek={tarifeYedek} />}
+      <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
+        {satir && d && (
+          <Tabs value={sekme} onValueChange={setSekme} className="min-h-0 flex-1 gap-0">
+            <SheetHeader className="gap-1 p-5 pr-12 pb-4">
+              <SheetTitle className="text-lg">
+                {[d.marka, d.model].filter(Boolean).join(' ') || 'Araç'} {d.yil ? `(${d.yil})` : ''}
+              </SheetTitle>
+              <SheetDescription>{d.firma || 'Firma yok'}</SheetDescription>
+              <SasiNo key={satir.id} sasi={d.sasi} className="text-sm" />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <DurumRozeti satir={satir} />
+                {satir.yaklasanTescil && <Rozet ton="turuncu">Tescil sınırı yaklaşıyor</Rozet>}
+              </div>
+            </SheetHeader>
+            <div className="border-b px-5 pb-3">
+              <TabsList className="w-full">
+                {SEKMELER.map((x) => (
+                  <TabsTrigger key={x.id} value={x.id}>
+                    <span>{x.ad}<span className="max-sm:hidden">{x.ek}</span></span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+            {SEKMELER.map(({ id, Icerik }) => (
+              // Araç değişince sekme baştan kaydırılsın.
+              <TabsContent key={`${satir.id}-${id}`} value={id} className="min-h-0 overflow-y-auto">
+                <Icerik satir={satir} tarifeYedek={tarifeYedek} />
+              </TabsContent>
+            ))}
+          </Tabs>
+        )}
       </SheetContent>
     </Sheet>
   )

@@ -1,4 +1,4 @@
-import type { AracSatiri } from './arac'
+import type { AracSatiri, KiymetSuresi } from './arac'
 import type { Kademe } from './ardiye'
 
 export type Ton = 'notr' | 'yesil' | 'sari' | 'turuncu' | 'kirmizi' | 'mavi' | 'mor'
@@ -26,6 +26,11 @@ export const KADEME_DOLGU: Record<Kademe, string> = {
 /** Kalan gün yalnızca yasal süre daraldığında (5 gün ve altı) kırmızı olur; ardiye kademesinden etkilenmez. */
 export function kalanGunTonu(s: AracSatiri): Ton {
   return typeof s.kalanGun === 'number' && s.kalanGun <= 5 ? 'kirmizi' : 'notr'
+}
+
+export function kiymetSuresiMetni({ gun, dondu }: KiymetSuresi): string {
+  if (gun < 0) return 'Tarihler ters'
+  return dondu ? `${gun} günde döndü` : `${gun} gündür`
 }
 
 export function kalanGunMetni(s: AracSatiri): string {

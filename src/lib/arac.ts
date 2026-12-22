@@ -1,6 +1,6 @@
 import { acikTarife, ardiyeTutari, kademeBul, type Kademe, type Tarifeler } from './ardiye'
 import { gunEkle, gunFarki, tarihOku, tarihYaz } from './bicim'
-import type { Arac } from './tipler'
+import type { Arac, Transfer } from './tipler'
 
 export type TseDurum = 0 | 1 | 2
 export const TSE_ETIKET: Record<TseDurum, string> = {
@@ -14,6 +14,7 @@ export interface AracSatiri {
   arac: Arac
   acik: boolean
   kiymette: boolean
+  kiymetSuresi: KiymetSuresi | null
   sureAlinmayan: boolean
   yaklasanTescil: boolean
   tse: TseDurum
@@ -28,6 +29,12 @@ export interface AracSatiri {
   kademe: Kademe
   /** Kapalı araçta her zaman boş. */
   eksikler: EksikEvrakBilgisi[]
+}
+
+export interface KiymetSuresi {
+  /** Dönüş veriliş tarihinden önce girilmişse eksi olur. */
+  gun: number
+  dondu: boolean
 }
 
 export interface EksikEvrakBilgisi {
@@ -109,6 +116,15 @@ function yaklasanTescilMi(d: Arac, bugun: Date): boolean {
   return gunFarki(new Date(yil + 1, 3, 30), bugun) <= 60
 }
 
+/** Dönmeyen araçta bugüne kadar geçen gün, dönen araçta (kapansa da) kaç günde döndüğü. */
+function kiymetSuresiBul(d: Arac, acik: boolean, bugun: Date): KiymetSuresi | null {
+  const verilis = tarihOku(d.kiymVv)
+  if (!verilis) return null
+  const gelis = tarihOku(d.kiymGt)
+  if (gelis) return { gun: gunFarki(gelis, verilis), dondu: true }
+  return acik ? { gun: Math.max(0, gunFarki(bugun, verilis)), dondu: false } : null
+}
+
 export function satirYap(d: Arac, sira: number, tarifeler: Tarifeler, bugun: Date): AracSatiri {
   const acik = !kapaliMi(d)
   return {
@@ -116,6 +132,7 @@ export function satirYap(d: Arac, sira: number, tarifeler: Tarifeler, bugun: Dat
     arac: d,
     acik,
     kiymette: acik && !!d.kiymVv && !d.kiymGt,
+    kiymetSuresi: kiymetSuresiBul(d, acik, bugun),
     sureAlinmayan: acik && !d.ekSure && !d.antTarih,
     yaklasanTescil: acik && yaklasanTescilMi(d, bugun),
     tse: tseDurumu(d),
@@ -140,6 +157,29 @@ export const FILTRELER: { deger: Filtre; etiket: string; kosul: (s: AracSatiri) 
 ]
 
 export const filtreKosulu = (f: Filtre) => FILTRELER.find((x) => x.deger === f)!.kosul
+
+// --- Transferler: portaldaki bkTransferTekil ---
+
+const transferNo = (id: unknown) => String(id || '').replace(/\s/g, '').replace(/\/\d{1,3}$/, '')
+
+/** Aynı transferi bir kez sayar; bozuk Belge ID ve yalnız banka bilgisi taşıyan satırlar listelenmez. */
+export function transferleriBul(d: Arac): Transfer[] {
+  const tekil = new Map<string, Transfer>()
+  for (const t of Array.isArray(d.transferler) ? d.transferler : []) {
+    if (!t || !(t.belgeId || t.eftKodu || t.bankaAdi || t.tutar || t.not)) continue
+    const no = transferNo(t.belgeId)
+    if (/^\d{15,}$/.test(no) && !/^\d{2}000000\d{15}$/.test(no)) continue
+    const anahtar = no || [t.eftKodu, t.subeKodu, t.bankaAdi, t.tutar, t.tarih, t.not].join('|')
+    const eski = tekil.get(anahtar)
+    const dolular = Object.fromEntries(Object.entries(t).filter(([, v]) => v !== '' && v != null && v !== false))
+    const yeni: Transfer = eski ? { ...eski, ...dolular } : { ...t }
+    if (eski?.belgeId?.includes('/')) yeni.belgeId = eski.belgeId
+    tekil.set(anahtar, yeni)
+  }
+  const liste = [...tekil.values()]
+  const gercek = liste.filter((t) => t.belgeId || t.tutar || t.tarih)
+  return gercek.length ? gercek : liste
+}
 
 // --- Evrak rozetleri: portaldaki getVehicleOrigin, REGION_BADGES ve bkAnaTabloRozetTamam ---
 

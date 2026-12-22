@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import {
+  columnVisibilityFeature,
   createColumnHelper,
   createPaginatedRowModel,
   createSortedRowModel,
@@ -15,14 +16,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { KADEME_ARALIK } from '@/lib/ardiye'
 import { FILTRELER, type AracSatiri, type Filtre } from '@/lib/arac'
-import { guvenliLink, paraYaz, tarihGoster } from '@/lib/bicim'
-import { KADEME_TON, kalanGunMetni, kalanGunTonu } from '@/lib/renk'
+import { guvenliLink, paraYaz, sayiOku, tarihGoster, tarihOku } from '@/lib/bicim'
+import { KADEME_TON, kalanGunMetni, kalanGunTonu, kiymetSuresiMetni } from '@/lib/renk'
+import { useSutunSecimi, type SutunGorunurlugu } from '@/lib/sutunlar'
 import { cn } from '@/lib/utils'
 import { DurumRozeti, KademeCubugu, KademeLejanti, Rozet, TseRozeti } from './rozet'
 import { EksikEvrak } from './eksik-evrak'
 import { SasiNo } from './sasi-no'
+import { SutunMenusu } from './sutun-menusu'
 
 const features = tableFeatures({
+  columnVisibilityFeature,
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
   rowPaginationFeature,
@@ -35,10 +39,25 @@ const trSirala = (a: string, b: string) => a.localeCompare(b, 'tr')
 const aracAdi = (s: AracSatiri) => [s.arac.marka, s.arac.model].filter(Boolean).join(' ')
 
 const EKSIK = 'eksik'
+/** Çok sütun açıkken yana kaydırınca araç adı ekranda kalır; telefonda yer kaplamasın diye kapalı. */
+const SABIT = 'md:first:sticky md:first:left-0 md:first:z-10 md:first:bg-card'
+
+/** Kayıttaki veya hesaplanan bir tarihi gösterir; tarih olmayan metin ("Süresiz") sona sıralanır. */
+const tarihSutunu = (id: string, header: string, al: (s: AracSatiri) => unknown) =>
+  h.accessor((s) => tarihOku(al(s))?.getTime(), {
+    id,
+    header,
+    sortUndefined: 'last',
+    cell: ({ row: { original: s } }) => {
+      const metin = tarihGoster(al(s))
+      return metin ? <span className="tabular-nums">{metin}</span> : YOK
+    },
+  })
 
 const columns = h.columns([
   h.accessor((s) => `${s.arac.firma ?? ''} ${aracAdi(s)}`, {
     id: 'firma',
+    enableHiding: false,
     header: 'Firma / Araç',
     sortFn: (a, b, id) => trSirala(a.getValue<string>(id), b.getValue<string>(id)),
     cell: ({ row: { original: s } }) => (
@@ -54,16 +73,29 @@ const columns = h.columns([
   }),
   h.accessor((s) => s.arac.sasi ?? '', {
     id: 'sasi',
+    enableHiding: false,
     header: 'Şasi No',
     sortFn: (a, b, id) => trSirala(a.getValue<string>(id), b.getValue<string>(id)),
     cell: ({ row: { original: s } }) => <SasiNo sasi={s.arac.sasi} />,
   }),
-  h.accessor((s) => s.gelis?.getTime(), {
-    id: 'gelis',
-    header: 'Geliş',
+  tarihSutunu('gelis', 'Geliş', (s) => s.arac.tarih),
+  tarihSutunu('ilkSure', 'İlk Süre', (s) => s.ilkSureSonu),
+  tarihSutunu('ekSure', 'Ek Süre', (s) => s.arac.ekSure),
+  tarihSutunu('antrepo', 'Antrepo', (s) => s.arac.antTarih),
+  tarihSutunu('tescil', 'Tescil', (s) => s.arac.beynmCif),
+  tarihSutunu('kiymetVerilis', 'Kıymet Veriliş', (s) => s.arac.kiymVv),
+  tarihSutunu('kiymetGelis', 'Kıymet Geliş', (s) => s.arac.kiymGt),
+  h.accessor((s) => s.kiymetSuresi?.gun, {
+    id: 'kiymetSuresi',
+    header: 'Kıymet Süresi',
     sortUndefined: 'last',
-    cell: ({ row: { original: s } }) => <span className="tabular-nums">{tarihGoster(s.arac.tarih) || '—'}</span>,
+    cell: ({ row: { original: s } }) => {
+      const k = s.kiymetSuresi
+      if (!k) return YOK
+      return <Rozet ton={k.gun < 0 ? 'kirmizi' : k.dondu ? 'notr' : 'mor'}>{kiymetSuresiMetni(k)}</Rozet>
+    },
   }),
+  tarihSutunu('sonTarih', 'Son Tarih', (s) => s.sonTarih),
   h.accessor((s) => s.gecenGun ?? undefined, {
     id: 'gecen',
     header: 'Geçen Gün',
@@ -108,6 +140,12 @@ const columns = h.columns([
         </span>
       ),
   }),
+  h.accessor((s) => sayiOku(s.arac.fatura) ?? undefined, {
+    id: 'fatura',
+    header: 'Fatura',
+    sortUndefined: 'last',
+    cell: ({ row: { original: s } }) => <span className="tabular-nums">{paraYaz(s.arac.fatura, '€')}</span>,
+  }),
   h.accessor((s) => s.tse, {
     id: 'tse',
     header: 'TSE',
@@ -121,6 +159,7 @@ const columns = h.columns([
   // Ayrı sütun olarak çizilmez; yalnızca firma/araç başlığındaki sıralamayı besler.
   h.accessor((s) => (s.acik ? s.eksikler.length : undefined), {
     id: EKSIK,
+    enableHiding: false,
     sortDescFirst: true,
     sortUndefined: 'last',
   }),
@@ -173,6 +212,10 @@ function SiralaDugmesi({ yon, onClick, title, className, children }: {
   )
 }
 
+const VARSAYILAN_GIZLI: SutunGorunurlugu = Object.fromEntries(
+  [EKSIK, 'ilkSure', 'ekSure', 'antrepo', 'tescil', 'kiymetVerilis', 'kiymetGelis', 'sonTarih', 'fatura'].map((id) => [id, false]),
+)
+
 const BASLANGIC = {
   sorting: [{ id: 'gecen', desc: true }],
   pagination: { pageIndex: 0, pageSize: 15 },
@@ -193,11 +236,17 @@ interface Props {
 export function AracTablosu({
   satirlar, arama, onArama, filtre, onFiltre, yalnizEksik, onYalnizEksik, eksikSayisi, onSec,
 }: Props) {
+  const [sutunSecimi, setSutunSecimi] = useSutunSecimi()
+  const columnVisibility = useMemo(
+    () => ({ ...VARSAYILAN_GIZLI, ...sutunSecimi, [EKSIK]: false, firma: true, sasi: true }),
+    [sutunSecimi],
+  )
   const table = useTable({
     features,
     columns,
     data: satirlar,
     initialState: BASLANGIC,
+    state: { columnVisibility },
     getRowId: (s) => s.id,
     enableSortingRemoval: false,
     // Canlı veri güncellemesi kullanıcıyı ilk sayfaya atmasın.
@@ -264,8 +313,21 @@ export function AracTablosu({
             <X /> Temizle
           </Button>
         )}
-        <div className="xl:ml-auto">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 xl:ml-auto">
           <KademeLejanti />
+          <SutunMenusu
+            sutunlar={table.getAllLeafColumns().filter((c) => c.getCanHide()).map((c) => ({
+              id: c.id,
+              ad: String(c.columnDef.header),
+              acik: c.getIsVisible(),
+            }))}
+            onDegistir={(id, acik) => {
+              setSutunSecimi({ ...sutunSecimi, [id]: acik })
+              // Gizlenen sütuna göre sıralı kalırsa liste nedensiz karışık görünür.
+              if (!acik && table.state.sorting.some((x) => x.id === id)) table.setSorting(BASLANGIC.sorting)
+            }}
+            onSifirla={() => setSutunSecimi({})}
+          />
         </div>
       </div>
 
@@ -273,14 +335,14 @@ export function AracTablosu({
         <TableHeader>
           {table.getHeaderGroups().map((g) => (
             <TableRow key={g.id} className="hover:bg-transparent">
-              {g.headers.filter((b) => b.column.id !== EKSIK).map((baslik) => {
+              {g.headers.map((baslik) => {
                 const eksik = baslik.column.id === 'firma' ? table.getColumn(EKSIK) : undefined
                 const yon = baslik.column.getIsSorted() || (eksik?.getIsSorted() ?? false)
                 return (
                   <TableHead
                     key={baslik.id}
                     aria-sort={yon === 'asc' ? 'ascending' : yon === 'desc' ? 'descending' : undefined}
-                    className="text-xs text-muted-foreground first:pl-4"
+                    className={cn('text-xs text-muted-foreground first:pl-4', SABIT)}
                   >
                     {baslik.column.getCanSort() ? (
                       <SiralaDugmesi
@@ -322,8 +384,8 @@ export function AracTablosu({
               }}
               className="cursor-pointer outline-none focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
-              {row.getAllCells().filter((c) => c.column.id !== EKSIK).map((cell) => (
-                <TableCell key={cell.id} className="py-2.5 first:pl-4">
+              {row.getVisibleCells().map((cell) => (
+                <TableCell key={cell.id} className={cn('py-2.5 first:pl-4', SABIT)}>
                   <table.FlexRender cell={cell} />
                 </TableCell>
               ))}
@@ -331,7 +393,7 @@ export function AracTablosu({
           ))}
           {satirlar.length === 0 && (
             <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={columns.length - 1} className="h-32 text-center text-muted-foreground">
+              <TableCell colSpan={table.getVisibleLeafColumns().length} className="h-32 text-center text-muted-foreground">
                 {filtreli ? 'Bu arama ve filtreye uyan araç yok.' : 'Henüz araç kaydı yok.'}
               </TableCell>
             </TableRow>
