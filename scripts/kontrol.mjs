@@ -13,6 +13,8 @@ const FIREBASE = {
   'firebase/database': ['get', 'getDatabase', 'onValue', 'ref'],
 }
 /** Ağdan okunabilecek adresler ve bunları çağırabilen dosya. Apps Script yalnız `action` ile okunur. */
+/** Yazabilen tek dosya ve orada ek olarak izinli işlevler; bunlar yalnızca doğrudan çağrılabilir. */
+const YAZMA = { dosya: 'data/firebase-yaz.ts', ek: ['runTransaction', 'update'] }
 const OKUMA = [{ dosya: 'data/kaynak.ts', yol: /^\/macros\/s\/[\w-]+\/exec$/, action: 'tarifeGetir' }]
 const SUNUCULAR = [
   'gumrukyazilim.github.io', // mevcut portala bağlantı
@@ -86,6 +88,7 @@ export function denetle(kod, dosya) {
   }
 
   const izinliFetch = new Set()
+  const izinliYazma = new Set()
   function fetchDenetle(n) {
     const [adres, ayar] = n.arguments
     const url = adres?.type === 'Identifier' ? sabitler.get(adres.name) : undefined
@@ -117,7 +120,10 @@ export function denetle(kod, dosya) {
     const izinli = FIREBASE[modul]
     if (!izinli) return ekle(n, `modül yasak: ${modul}`)
     if (!adlar) return ekle(n, `${modul} yalnız adıyla içe aktarılabilir`)
-    for (const ad of adlar) if (!izinli.includes(ad)) ekle(n, `${modul} içinden "${ad}" yasak`)
+    const ek = dosya === YAZMA.dosya && modul === 'firebase/database' ? YAZMA.ek : []
+    for (const ad of adlar) if (!izinli.includes(ad) && !ek.includes(ad)) ekle(n, `${modul} içinden "${ad}" yasak`)
+    // Takma ad, denetimi atlatır.
+    for (const s of n.specifiers ?? []) if (s.local && s.imported && s.local.name !== s.imported.name) ekle(n, `${modul} takma adla içe aktarılamaz`)
   }
 
   function gizliDenetle(n) {
@@ -145,6 +151,7 @@ export function denetle(kod, dosya) {
         else modulDenetle(n, String(n.source.value), null)
         break
       case 'CallExpression':
+        if (dosya === YAZMA.dosya && n.callee.type === 'Identifier' && YAZMA.ek.includes(n.callee.name)) izinliYazma.add(n.callee)
         if (n.callee.type === 'Identifier' && n.callee.name === 'fetch') fetchDenetle(n)
         break
       case 'Identifier': {
@@ -153,6 +160,7 @@ export function denetle(kod, dosya) {
           (ust?.type === 'Property' && anahtar === 'key' && !ust.computed && !ust.shorthand) ||
           ust?.type?.startsWith('TS')
         if (yalnizAd) break
+        if (dosya === YAZMA.dosya && YAZMA.ek.includes(n.name) && !izinliYazma.has(n)) ekle(n, `${n.name} yalnız doğrudan çağrılabilir`)
         if (n.name === 'fetch' && !izinliFetch.has(n)) ekle(n, 'fetch başka ada bağlanamaz veya aktarılamaz')
         if (YASAK_ADLAR.has(n.name)) ekle(n, `"${n.name}" yasak`)
         break
@@ -204,8 +212,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const sorunlar = dosyalar.flatMap((d) => denetle(readFileSync(join(kok, d), 'utf8'), d))
   sorunlar.push(...htmlDenetle(readFileSync(new URL('../index.html', import.meta.url), 'utf8')))
   if (sorunlar.length) {
-    console.error('Salt okunur kuralı ihlal edildi:\n' + sorunlar.join('\n'))
+    console.error('Yazma kilidi ihlal edildi:\n' + sorunlar.join('\n'))
     process.exit(1)
   }
-  console.log(`Salt okunur denetimi: ${dosyalar.length} dosya ve index.html, sorun yok.`)
+  console.log(`Yazma kilidi denetimi: ${dosyalar.length} dosya ve index.html, sorun yok.`)
 }

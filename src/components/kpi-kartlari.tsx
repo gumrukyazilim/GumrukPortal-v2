@@ -40,9 +40,10 @@ export function KpiKartlari({ satirlar, secili, onSec }: Props) {
           {([[2, '21–50'], [3, '51–80'], [4, '81+']] as const).map(([k, ad]) => (
             <span key={k} className="flex items-center gap-1">
               <span className={cn('size-1.5 rounded-full', KADEME_DOLGU[k])} aria-hidden="true" />
-              {ad} gün: {say((s) => s.kademe === k)}
+              {ad} gün: {say((s) => s.kademe === k && !s.ihtilafli)}
             </span>
           ))}
+          {say((s) => s.ihtilafli && s.kademe >= 2) > 0 && <span>{say((s) => s.ihtilafli && s.kademe >= 2)} ihtilaflı hariç</span>}
         </span>
       ),
     },

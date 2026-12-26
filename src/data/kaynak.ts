@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { YEDEK_TARIFE, type Tarifeler } from '@/lib/ardiye'
+import type { Depo } from '@/lib/duzenle'
 import type { OkumaDurumu } from './firebase-oku'
+import { ornekDepo } from './ornek-depo'
 import { ornekAraclar, ornekCari, ornekFirmalar, ornekGelecek, ornekKiymet } from './ornek'
 
 /**
@@ -8,7 +10,7 @@ import { ornekAraclar, ornekCari, ornekFirmalar, ornekGelecek, ornekKiymet } fro
  *
  * Yerelde gerçek kayıtları görmek için v2/.env.local içine VITE_CANLI_OKU=1 yazılır.
  * Ayar yalnızca `npm run dev` altında ve localhost'ta geçerlidir; derlenen pakete girmez.
- * Bağlantı her durumda salt okunurdur ve portal girişi ister.
+ * Bağlantı portal girişi ister; yazma yalnızca yöneticiye ve kayıt bazındadır (firebase-yaz.ts).
  *   ?kaynak=ornek    → örnek veri (yayında da)
  *   ?kaynak=ornek&rol=izleyici → örnek veride izleyici menüsü; gerçek hesabın yetkisini etkilemez
  *   ?kaynak=firebase → test kökü (portal_data_dev), yalnızca yerelde
@@ -30,14 +32,24 @@ const TARIFE_URL =
 
 export type VeriDurumu = OkumaDurumu | { tur: 'yukleniyor' }
 
-export function useAraclar(bugun: Date): VeriDurumu {
-  const [ornek] = useState<VeriDurumu>(() => {
+export interface Kim { kim: string; simdi: number; kayitNo: string }
+/** Bir düzenleme işlemini yazılabilir depoyla çalıştırır. */
+export type Duzenle = (is: (depo: Depo, kim: Kim) => Promise<void>) => Promise<void>
+
+const kayitKimligi = (kim: string): Kim => {
+  const simdi = Date.now()
+  return { kim, simdi, kayitNo: `${simdi}-${Math.random().toString(36).slice(2, 7)}` }
+}
+
+export function useAraclar(bugun: Date): { veri: VeriDurumu; duzenle: Duzenle | null } {
+  const [ornek, setOrnek] = useState<Extract<VeriDurumu, { tur: 'hazir' }>>(() => {
     const araclar = FIREBASE ? [] : ornekAraclar(bugun)
     const yonetici = sorgu.get('rol') !== 'izleyici'
     return {
       tur: 'hazir', araclar, yonetici, kiymet: ornekKiymet(araclar),
       gelecek: yonetici ? ornekGelecek(bugun, araclar) : null, gelecekSilinen: yonetici ? {} : null,
       cari: yonetici ? ornekCari(bugun, araclar) : null, ...ornekFirmalar(yonetici),
+      etiketler: {}, gunluk: yonetici ? {} : null,
     }
   })
   const [durum, setDurum] = useState<VeriDurumu>({ tur: 'yukleniyor' })
@@ -57,7 +69,23 @@ export function useAraclar(bugun: Date): VeriDurumu {
     }
   }, [])
 
-  return FIREBASE ? durum : ornek
+  const [depoVerisi] = useState(() => ({
+    decl: structuredClone(ornek.araclar), firm: {}, kiymet: structuredClone(ornek.kiymet), v2Etiket: {}, v2Kayit: {},
+  }))
+  const yonetici = FIREBASE ? durum.tur === 'hazir' && durum.yonetici : ornek.yonetici
+  const duzenle = useCallback<Duzenle>(async (is) => {
+    if (FIREBASE) {
+      const { depo, kim } = await (await import('./firebase-yaz')).yaziciAc(KOK)
+      return is(depo, kayitKimligi(kim))
+    }
+    const depo = ornekDepo(depoVerisi, () => {
+      const v = structuredClone(depoVerisi)
+      setOrnek((o) => ({ ...o, araclar: v.decl, kiymet: v.kiymet, etiketler: v.v2Etiket, gunluk: v.v2Kayit }))
+    })
+    return is(depo, kayitKimligi('örnek'))
+  }, [depoVerisi])
+
+  return { veri: FIREBASE ? durum : ornek, duzenle: yonetici ? duzenle : null }
 }
 
 export function useTarife(): { tarifeler: Tarifeler; yedek: boolean } {

@@ -1,9 +1,10 @@
-// SALT OKUNUR Firebase erişimi.
+// SALT OKUNUR Firebase erişimi. Yazma yalnızca firebase-yaz.ts dosyasındadır.
 // Bu dosyaya yazma işlevi (set, update, push, remove, runTransaction) eklenmez;
 // scripts/kontrol.mjs derlemeden önce bunu denetler.
 import { initializeApp } from 'firebase/app'
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from 'firebase/auth'
 import { get, getDatabase, onValue, ref } from 'firebase/database'
+import type { DegisiklikKaydi, Etiket } from '@/lib/duzenle'
 import type { Arac, CariHareket, FirmaMeta, GelecekArac, KiymetKaydi } from '@/lib/tipler'
 
 const app = initializeApp({
@@ -14,8 +15,8 @@ const app = initializeApp({
   projectId: 'gumruk-portal',
   appId: '1:782266851006:web:30aa74f32f2ed36da4c8ef',
 })
-const auth = getAuth(app)
-const db = getDatabase(app)
+export const auth = getAuth(app)
+export const db = getDatabase(app)
 
 export type OkumaDurumu =
   | { tur: 'giris' }
@@ -32,6 +33,9 @@ export interface EkListeler {
   cari: Record<string, CariHareket[]> | null
   firmaAdlari: string[] | null
   firmaMeta: Record<string, FirmaMeta> | null
+  /** v2'nin kendi düğümleri: ihtilaf işaretleri ve (yönetici için) değişiklik günlüğü. */
+  etiketler: Record<string, Etiket> | null
+  gunluk: Record<string, DegisiklikKaydi> | null
 }
 
 interface Profil {
@@ -65,6 +69,7 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
       let hata = false
       const ek: EkListeler = {
         kiymet: null, gelecek: null, gelecekSilinen: null, cari: null, firmaAdlari: null, firmaMeta: null,
+        etiketler: null, gunluk: null,
       }
       const dinle = (yol: string, al: (ham: unknown) => void) =>
         dinlemeler.push(onValue(
@@ -81,7 +86,9 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
       const liste = <T>(ham: unknown) => Object.values((ham ?? []) as T[] | Record<string, T>).filter(Boolean)
       dinle('decl', (ham) => { araclar = liste<Arac>(ham) })
       dinle('kiymet', (ham) => { ek.kiymet = liste<KiymetKaydi>(ham) })
+      dinle('v2Etiket', (ham) => { ek.etiketler = (ham ?? {}) as Record<string, Etiket> })
       if (yonetici) {
+        dinle('v2Kayit', (ham) => { ek.gunluk = (ham ?? {}) as Record<string, DegisiklikKaydi> })
         dinle('gelecekData', (ham) => { ek.gelecek = liste<GelecekArac>(ham) })
         dinle('gelecekSilinen', (ham) => { ek.gelecekSilinen = (ham ?? {}) as Record<string, unknown> })
         dinle('cariData', (ham) => {

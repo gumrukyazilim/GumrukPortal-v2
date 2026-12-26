@@ -56,7 +56,9 @@ export function TseRozeti({ tse }: { tse: TseDurum }) {
 }
 
 export function DurumRozeti({ satir }: { satir: AracSatiri }) {
-  if (!satir.acik) return <Rozet ton="notr">Tamamlandı</Rozet>
-  if (satir.kiymette) return <Rozet ton="mor">Kıymette</Rozet>
-  return <Rozet ton="mavi">Antrepoda</Rozet>
+  const durum = !satir.acik ? <Rozet ton="notr">Tamamlandı</Rozet>
+    : satir.kiymette ? <Rozet ton="mor">Kıymette</Rozet>
+    : <Rozet ton="mavi">Antrepoda</Rozet>
+  if (!satir.ihtilafli) return durum
+  return <>{durum} <Rozet ton="kirmizi">İhtilaflı</Rozet></>
 }

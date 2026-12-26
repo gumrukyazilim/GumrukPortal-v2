@@ -17,6 +17,7 @@ import { SayfaBasligi } from '@/components/sayfa-basligi'
 import { Button } from '@/components/ui/button'
 import { YanMenu, MobilMenu, useMenuDar } from '@/components/yan-menu'
 import { KAYNAK_ETIKET, useAraclar, useBugun, useTarife } from '@/data/kaynak'
+import { sasiAnahtari } from '@/lib/duzenle'
 import { filtreKosulu, satirYap, type AracSatiri, type Filtre } from '@/lib/arac'
 import { eslesir, tarihYaz } from '@/lib/bicim'
 import type { CariFiltre } from '@/lib/cari'
@@ -57,7 +58,7 @@ const Yukleniyor = ({ ne }: { ne: string }) => (
 export default function App() {
   const { koyu, degistir: temaDegistir } = useTema()
   const bugun = useBugun()
-  const veri = useAraclar(bugun)
+  const { veri, duzenle } = useAraclar(bugun)
   const { tarifeler, yedek } = useTarife()
 
   const yonetici = veri.tur === 'hazir' ? veri.yonetici : null
@@ -86,9 +87,13 @@ export default function App() {
   const [cekmeceAcik, setCekmeceAcik] = useState(false)
 
   const araclar = veri.tur === 'hazir' ? veri.araclar : null
+  const etiketler = veri.tur === 'hazir' ? veri.etiketler : null
   const satirlar = useMemo(
-    () => (araclar ?? []).map((d, i) => satirYap(d, i, tarifeler, bugun)),
-    [araclar, tarifeler, bugun],
+    () => (araclar ?? []).map((d, i) => ({
+      ...satirYap(d, i, tarifeler, bugun),
+      ihtilafli: etiketler?.[sasiAnahtari(d.sasi)]?.ihtilafli === true,
+    })),
+    [araclar, etiketler, tarifeler, bugun],
   )
   const secili = satirlar.find((s) => s.id === seciliId) ?? null
   const firmaKaydi = veri.tur === 'hazir' && secili ? veri.firmaMeta?.[secili.arac.firma ?? ''] : undefined
@@ -212,7 +217,7 @@ export default function App() {
           {veri.tur === 'hazir' && sayfa.id === 'analiz' && <Analiz araclar={satirlar} bugun={bugun} tarifeYedek={yedek} />}
           {veri.tur === 'hazir' && sayfa.id === 'gelen' && (
             <div className="grid gap-5">
-              <SayfaBasligi baslik="Araç Takip ve Operasyon" alt={`${tarihYaz(bugun)} itibarıyla · salt okunur`}>
+              <SayfaBasligi baslik="Araç Takip ve Operasyon" alt={`${tarihYaz(bugun)} itibarıyla`}>
                 <FirmaSecimi firmalar={firmalar} deger={firma} onSec={setFirma} />
               </SayfaBasligi>
               <KpiKartlari satirlar={firmaSatirlari} secili={filtre} onSec={setFiltre} />
@@ -245,6 +250,8 @@ export default function App() {
         satir={secili}
         acik={cekmeceAcik}
         yonetici={yonetici === true}
+        duzenle={duzenle}
+        gunluk={veri.tur === 'hazir' ? veri.gunluk : null}
         tarifeler={tarifeler}
         tarifeYedek={yedek}
         bugun={bugun}

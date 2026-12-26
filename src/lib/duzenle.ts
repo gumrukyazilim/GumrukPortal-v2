@@ -1,0 +1,228 @@
+/**
+ * Faz 3A: kayıt bazlı tekil yazmanın bütün kuralları. Firebase'e doğrudan dokunmaz;
+ * okuma/yazma `Depo` üzerinden yapılır, böylece canlı veri olmadan sınanır.
+ */
+export const TARIH_ALANLARI = {
+  tarih: 'Geliş',
+  ekSure: 'Ek süre',
+  antTarih: 'Antrepo',
+  beynmCif: 'Beyanname tescil',
+  kiymVv: 'Kıymete veriliş',
+  kiymGt: 'Kıymetten geliş',
+  tekitTarih: 'Tekit tarihi',
+} as const
+
+const ROZETLER = ['ATR', 'COO', 'COC', 'ART44', 'ONAY', 'IMEI', 'EORI', 'T_ID', 'N_FATURA']
+
+/** `null` = alan kayıtta yok. Geri alınca alan yine yok olur. */
+export type Deger = string | number | boolean | null
+/** Kayıt içi yol → değer. Ör. { 'evrakler/COC': true, 'evraklerManuel/COC': true } */
+export type Degerler = Record<string, Deger>
+
+export interface Depo {
+  oku(yol: string): Promise<unknown>
+  /** Koşullu yazma: `fn` undefined dönerse vazgeçilir. Kayıt yazıldıysa true. */
+  islem(yol: string, fn: (mevcut: unknown) => unknown): Promise<boolean>
+  guncelle(yama: Record<string, unknown>): Promise<void>
+}
+
+export interface Kopya {
+  liste: 'firm' | 'kiymet'
+  firma?: string
+  eski: { yol: string; deger?: Deger }[]
+}
+
+export interface DegisiklikKaydi {
+  sasi: string
+  t: number
+  kim: string
+  durum: 'basladi' | 'tamam' | 'eksik' | 'iptal'
+  degisen: { yol: string; eski?: Deger; yeni?: Deger }[]
+  kopyalar?: Kopya[]
+  geriAlinan?: string
+}
+
+export interface Etiket {
+  ihtilafli: boolean
+  t: number
+  kim: string
+}
+
+export const sasiAnahtari = (s: unknown) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+
+/** Depoya yazılabilecek yerler. Listenin tamamı (decl, firm, kiymet) hiçbir zaman yazılmaz. */
+export const kayitYoluUygun = (yol: string) => /^(decl\/\d+|kiymet\/\d+|firm\/[^/.#$[\]]+\/\d+)$/.test(yol)
+export const yamaYoluUygun = (yol: string) => /^(_meta|v2Kayit\/[\w-]+(\/durum)?|v2Etiket\/[A-Z0-9]+)$/.test(yol)
+
+function tarihUygun(v: Deger): boolean {
+  if (v === '') return true
+  const m = typeof v === 'string' && v.match(/^(\d{2})\.(\d{2})\.(20\d{2})$/)
+  if (!m) return false
+  const d = new Date(+m[3], +m[2] - 1, +m[1])
+  return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1
+}
+
+/** Kullanıcının girebileceği değerler. Geri almada eski değer olduğu gibi yazılır. */
+function yeniUygun(yol: string, v: Deger): boolean {
+  if (yol in TARIH_ALANLARI) return tarihUygun(v)
+  if (yol === 'evrakler/TSE') return v === 0 || v === 1 || v === 2
+  const m = yol.match(/^evrakler(?:Manuel)?\/(\w+)$/)
+  return !!m && ROZETLER.includes(m[1]) && typeof v === 'boolean'
+}
+
+export const yolIzinli = (yol: string) =>
+  yol in TARIH_ALANLARI || yol === 'evrakler/TSE' ||
+  ROZETLER.some((r) => yol === `evrakler/${r}` || yol === `evraklerManuel/${r}`)
+
+type Kayit = Record<string, unknown>
+const nesne = (x: unknown): Kayit | null => (x && typeof x === 'object' ? (x as Kayit) : null)
+
+export function degerOku(kayit: unknown, yol: string): Deger {
+  let x: unknown = kayit
+  for (const k of yol.split('/')) x = nesne(x)?.[k]
+  return (x ?? null) as Deger
+}
+
+/** Kaydın kopyasını döndürür; yalnızca verilen yollar değişir. */
+export function uygula(kayit: Kayit, degerler: Degerler): Kayit {
+  const yeni: Kayit = { ...kayit }
+  for (const [yol, deger] of Object.entries(degerler)) {
+    if (!yolIzinli(yol)) throw new Error(`Bu alan değiştirilemez: ${yol}`)
+    const [bas, alt] = yol.split('/')
+    if (alt === undefined) {
+      if (deger === null) delete yeni[bas]
+      else yeni[bas] = deger
+    } else {
+      const ic: Kayit = { ...nesne(yeni[bas]) }
+      if (deger === null) delete ic[alt]
+      else ic[alt] = deger
+      yeni[bas] = ic
+    }
+  }
+  return yeni
+}
+
+const girisler = (x: unknown) => Object.entries(nesne(x) ?? {}).filter(([, v]) => nesne(v))
+const ayniSasi = (kayit: unknown, anahtar: string) => sasiAnahtari(nesne(kayit)?.sasi) === anahtar
+
+/** Aynı aracın firma listesindeki (ve geliş tarihi için kıymet listesindeki) kopyaları. */
+async function kopyalariBul(depo: Depo, anahtar: string, yollar: string[]) {
+  const sonuc: { yol: string; liste: Kopya['liste']; firma?: string; kayit: unknown; alanlar: string[] }[] = []
+  for (const [firma, liste] of girisler(await depo.oku('firm'))) {
+    for (const [i, kayit] of girisler(liste)) {
+      if (ayniSasi(kayit, anahtar)) sonuc.push({ yol: `firm/${firma}/${i}`, liste: 'firm', firma, kayit, alanlar: yollar })
+    }
+  }
+  if (yollar.includes('tarih')) {
+    for (const [i, kayit] of girisler(await depo.oku('kiymet'))) {
+      if (ayniSasi(kayit, anahtar)) sonuc.push({ yol: `kiymet/${i}`, liste: 'kiymet', kayit, alanlar: ['tarih'] })
+    }
+  }
+  return sonuc
+}
+
+export interface Istek {
+  sasi: string
+  yeni: Degerler
+  /** Kullanıcının ekranda gördüğü değerler; kayıt bu arada değiştiyse yazılmaz. */
+  gorulen: Degerler
+}
+
+interface Kim {
+  kim: string
+  simdi: number
+  kayitNo: string
+}
+
+async function yaz(depo: Depo, istek: Istek, { kim, simdi, kayitNo }: Kim, geri?: { id: string; kopyalar: Kopya[] }) {
+  const anahtar = sasiAnahtari(istek.sasi)
+  if (anahtar.length < 6) throw new Error('Şasi numarası olmayan araç düzenlenemez.')
+  const yollar = Object.keys(istek.yeni)
+  if (!yollar.length || !yollar.every(yolIzinli)) throw new Error('Bu alan değiştirilemez.')
+  if (!geri && !yollar.every((y) => yeniUygun(y, istek.yeni[y]))) throw new Error('Girilen değer geçersiz.')
+
+  const bulunan = girisler(await depo.oku('decl')).filter(([, k]) => ayniSasi(k, anahtar))
+  if (bulunan.length !== 1) throw new Error(bulunan.length ? 'Bu şasiden birden fazla kayıt var; portaldan düzeltin.' : 'Araç listede bulunamadı.')
+  const [sira, kayit] = bulunan[0]
+  const gorulenUyuyor = (k: unknown) => yollar.every((y) => degerOku(k, y) === (istek.gorulen[y] ?? null))
+  const degisti = 'Kayıt bu arada değişmiş; hiçbir şey yazılmadı. Güncel değeri görüp tekrar deneyin.'
+  if (!gorulenUyuyor(kayit)) throw new Error(degisti)
+  if (yollar.every((y) => degerOku(kayit, y) === istek.yeni[y])) return
+
+  const kopyalar = await kopyalariBul(depo, anahtar, yollar)
+  const kopyaDegerleri = (k: (typeof kopyalar)[number]): Degerler => {
+    if (!geri) return Object.fromEntries(k.alanlar.map((y) => [y, istek.yeni[y]]))
+    const once = geri.kopyalar.find((x) => x.liste === k.liste && x.firma === k.firma)
+    return Object.fromEntries(k.alanlar.map((y) => {
+      const e = once?.eski.find((x) => x.yol === y)
+      return [y, once ? e?.deger ?? null : istek.yeni[y]]
+    }))
+  }
+
+  const gunluk: DegisiklikKaydi = {
+    sasi: anahtar, t: simdi, kim, durum: 'basladi',
+    degisen: yollar.map((y) => ({ yol: y, eski: degerOku(kayit, y), yeni: istek.yeni[y] })),
+    kopyalar: kopyalar.map((k) => ({
+      liste: k.liste, ...(k.firma ? { firma: k.firma } : {}),
+      eski: k.alanlar.map((y) => ({ yol: y, deger: degerOku(k.kayit, y) })),
+    })),
+    ...(geri ? { geriAlinan: geri.id } : {}),
+  }
+  // Önce günlük: yazma yarıda kalsa bile eski değer elde kalır.
+  await depo.guncelle({ [`v2Kayit/${kayitNo}`]: gunluk })
+
+  // Sunucudaki güncel kayıt üzerinde koşullu yazma. Boş önbellekte null dönülür ki sunucuya sorulsun.
+  const kosullu = (yol: string, degerler: Degerler, kosul: (k: unknown) => boolean) =>
+    depo.islem(yol, (m) => (m === null || m === undefined ? null : ayniSasi(m, anahtar) && kosul(m) ? uygula(m as Kayit, degerler) : undefined))
+
+  if (!(await kosullu(`decl/${sira}`, istek.yeni, gorulenUyuyor))) {
+    await depo.guncelle({ [`v2Kayit/${kayitNo}/durum`]: 'iptal' })
+    throw new Error(degisti)
+  }
+  let eksik = false
+  for (const k of kopyalar) {
+    if (!(await kosullu(k.yol, kopyaDegerleri(k), () => true).catch(() => false))) eksik = true
+  }
+  // `_meta`: portalda açık kalmış eski bir sekme kaydederken çakışma uyarısı versin.
+  await depo.guncelle({
+    _meta: { updatedAt: simdi, device: 'v2-web' },
+    [`v2Kayit/${kayitNo}/durum`]: eksik ? 'eksik' : 'tamam',
+  })
+  if (eksik) throw new Error('Araç kaydı yazıldı ama bir kopyası güncellenemedi. Portaldan kontrol edin.')
+}
+
+export const degistir = (depo: Depo, istek: Istek, kim: Kim) => yaz(depo, istek, kim)
+
+/** Bir değişikliği eski değerlerine döndürür; arada başka değişiklik olduysa vazgeçer. */
+export async function geriAl(depo: Depo, id: string, kim: Kim) {
+  const k = (await depo.oku(`v2Kayit/${id}`)) as DegisiklikKaydi | null
+  if (!k) throw new Error('Kayıt bulunamadı.')
+  const degerler = (alan: 'eski' | 'yeni') => Object.fromEntries(k.degisen.map((d) => [d.yol, d[alan] ?? null]))
+  await yaz(depo, { sasi: k.sasi, yeni: degerler('eski'), gorulen: degerler('yeni') }, kim, {
+    id,
+    kopyalar: (k.kopyalar ?? []).map((c) => ({ ...c, eski: c.eski ?? [] })),
+  })
+}
+
+/** v2'nin yazdığı son değeri artık taşımayan alanlar: başka bir yerden (ör. portal) değiştirilmiş. */
+export function sonradanDegisen(kayit: unknown, gunluk: DegisiklikKaydi[]): string[] {
+  const son = new Map<string, Deger>()
+  for (const k of [...gunluk].sort((a, b) => b.t - a.t)) {
+    if (k.durum !== 'tamam') continue
+    for (const x of k.degisen) if (x.yol !== 'ihtilaf' && !son.has(x.yol)) son.set(x.yol, x.yeni ?? null)
+  }
+  return [...son].filter(([yol, v]) => degerOku(kayit, yol) !== v).map(([yol]) => yol)
+}
+
+/** İhtilaflı işareti araç kaydında değil ayrı düğümdedir; portalın toplu kaydı ona dokunamaz. */
+export async function etiketle(depo: Depo, sasi: string, ihtilafli: boolean, { kim, simdi, kayitNo }: Kim) {
+  const anahtar = sasiAnahtari(sasi)
+  if (anahtar.length < 6) throw new Error('Şasi numarası olmayan araç işaretlenemez.')
+  await depo.guncelle({
+    [`v2Etiket/${anahtar}`]: ihtilafli ? { ihtilafli: true, t: simdi, kim } : null,
+    [`v2Kayit/${kayitNo}`]: {
+      sasi: anahtar, t: simdi, kim, durum: 'tamam',
+      degisen: [{ yol: 'ihtilaf', eski: !ihtilafli, yeni: ihtilafli }],
+    } satisfies DegisiklikKaydi,
+  })
+}

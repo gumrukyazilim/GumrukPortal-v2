@@ -27,6 +27,8 @@ export interface AracSatiri {
   sonGun: string
   ardiye: number | null
   kademe: Kademe
+  /** Mahkemelik / ihtilaflı işaretli; kritik ardiye takibine girmez. */
+  ihtilafli: boolean
   /** Kapalı araçta her zaman boş. */
   eksikler: EksikEvrakBilgisi[]
 }
@@ -130,6 +132,7 @@ export function satirYap(d: Arac, sira: number, tarifeler: Tarifeler, bugun: Dat
   return {
     id: `${d.sasi || 'sasisiz'}-${sira}`,
     arac: d,
+    ihtilafli: false,
     acik,
     kiymette: acik && !!d.kiymVv && !d.kiymGt,
     kiymetSuresi: kiymetSuresiBul(d, acik, bugun),
@@ -143,13 +146,14 @@ export function satirYap(d: Arac, sira: number, tarifeler: Tarifeler, bugun: Dat
 }
 
 export type Filtre =
-  | 'tumu' | 'acik' | 'tse' | 'kritik' | 'kapali' | 'kiymette' | 'sureAlinmayan' | 'yaklasanTescil'
+  | 'tumu' | 'acik' | 'tse' | 'kritik' | 'ihtilafli' | 'kapali' | 'kiymette' | 'sureAlinmayan' | 'yaklasanTescil'
 
 export const FILTRELER: { deger: Filtre; etiket: string; kosul: (s: AracSatiri) => boolean }[] = [
   { deger: 'tumu', etiket: 'Tüm araçlar', kosul: () => true },
   { deger: 'acik', etiket: 'Antrepodaki araçlar', kosul: (s) => s.acik },
   { deger: 'tse', etiket: 'TSE bekleyen', kosul: (s) => s.acik && s.tse !== 2 },
-  { deger: 'kritik', etiket: 'Kritik ardiye (20+ gün)', kosul: (s) => s.kademe >= 2 },
+  { deger: 'kritik', etiket: 'Kritik ardiye (20+ gün)', kosul: (s) => s.kademe >= 2 && !s.ihtilafli },
+  { deger: 'ihtilafli', etiket: 'İhtilaflı / mahkemelik', kosul: (s) => s.ihtilafli },
   { deger: 'kiymette', etiket: 'Kıymette bekleyen', kosul: (s) => s.kiymette },
   { deger: 'sureAlinmayan', etiket: 'Süresi alınmayan', kosul: (s) => s.sureAlinmayan },
   { deger: 'yaklasanTescil', etiket: 'Yaklaşan tescil (60 gün)', kosul: (s) => s.yaklasanTescil },

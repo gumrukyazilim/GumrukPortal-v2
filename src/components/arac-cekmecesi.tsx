@@ -13,7 +13,10 @@ import { girisGumrugu, menseUlke, yakitTipi } from '@/lib/kunye'
 import { KADEME_TON, kalanGunMetni, kalanGunTonu, kiymetSuresiMetni } from '@/lib/renk'
 import { PORTAL_URL } from '@/lib/sabitler'
 import type { Arac, Transfer } from '@/lib/tipler'
+import type { Duzenle } from '@/data/kaynak'
+import type { DegisiklikKaydi } from '@/lib/duzenle'
 import { ArdiyeOzeti } from './ardiye-ozeti'
+import { DuzenleSekmesi } from './duzenle-sekmesi'
 import { Bolum, Satir } from './detay'
 import { EvrakGalerisi } from './evrak-galerisi'
 import { KopyalaDugmesi } from './kopyala-dugmesi'
@@ -341,6 +344,9 @@ interface Props {
   acik: boolean
   /** WhatsApp ve portal işlemleri mevcut portalda da yalnızca yöneticiye açıktır. */
   yonetici: boolean
+  /** Yalnızca yöneticide dolu. */
+  duzenle: Duzenle | null
+  gunluk: Record<string, DegisiklikKaydi> | null
   tarifeler: Tarifeler
   tarifeYedek: boolean
   bugun: Date
@@ -348,7 +354,7 @@ interface Props {
   onKapat: () => void
 }
 
-export function AracCekmecesi({ satir, acik, yonetici, tarifeler, tarifeYedek, bugun, vergiNo, onKapat }: Props) {
+export function AracCekmecesi({ satir, acik, yonetici, duzenle, gunluk, tarifeler, tarifeYedek, bugun, vergiNo, onKapat }: Props) {
   // Seçili sekme araçlar arasında gezerken korunur.
   const [sekme, setSekme] = useState(SEKMELER[0].id)
   const d = satir?.arac
@@ -376,6 +382,7 @@ export function AracCekmecesi({ satir, acik, yonetici, tarifeler, tarifeYedek, b
                     <span>{x.ad}<span className="max-sm:hidden">{x.ek}</span></span>
                   </TabsTrigger>
                 ))}
+                {duzenle && <TabsTrigger value="duzenle">Düzenle</TabsTrigger>}
               </TabsList>
             </div>
             {SEKMELER.map(({ id, Icerik }) => (
@@ -384,6 +391,11 @@ export function AracCekmecesi({ satir, acik, yonetici, tarifeler, tarifeYedek, b
                 <Icerik satir={satir} tarifeler={tarifeler} tarifeYedek={tarifeYedek} bugun={bugun} vergiNo={vergiNo} />
               </TabsContent>
             ))}
+            {duzenle && (
+              <TabsContent key={`${satir.id}-duzenle`} value="duzenle" className="min-h-0 overflow-y-auto">
+                <DuzenleSekmesi satir={satir} duzenle={duzenle} gunluk={gunluk} />
+              </TabsContent>
+            )}
             {yonetici && <PortalKisayollari sasi={d.sasi} />}
           </Tabs>
         )}

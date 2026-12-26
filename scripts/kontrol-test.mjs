@@ -5,6 +5,7 @@ import { denetle, htmlDenetle } from './kontrol.mjs'
 const K = 'data/kaynak.ts'
 const GAS = 'https://script.google.com/macros/s/ORNEK_kimlik-1/exec'
 const G = 'components/evrak-galerisi.tsx'
+const Y = 'data/firebase-yaz.ts'
 const ONIZLEME = 'https://drive.google.com/thumbnail?id='
 const OKU = `const U = '${GAS}?action=tarifeGetir'\n`
 
@@ -61,11 +62,20 @@ const YASAK = {
   'şifre ayrıştırma': [`const { kullaniciAdi: k } = meta`],
   'şifre köşeli': [`meta['sifre']`],
   axios: [`import axios from 'axios'`],
+  'yazma dosyasında set': [`import { set } from 'firebase/database'`, Y],
+  'yazma dosyasında remove': [`import { remove } from 'firebase/database'`, Y],
+  'yazma dosyasında push': [`import { push } from 'firebase/database'`, Y],
+  'yazma dosyasında takma ad': [`import { update as yama } from 'firebase/database'`, Y],
+  'yazma dışa aktarma': [`import { update } from 'firebase/database'\nexport { update }`, Y],
+  'yazma başka ada': [`import { update } from 'firebase/database'\nexport const u = update`, Y],
+  'yazma yeniden dışa aktarma': [`export { update } from 'firebase/database'`, Y],
+  'başka dosyada runTransaction': [`import { runTransaction } from 'firebase/database'`, 'data/baska.ts'],
   'değişken import': [`import(x)`],
 }
 const IZINLI = {
   'tarife okuma': [`${OKU}fetch(U)`, K],
   'tarife okuma + iptal': [`${OKU}fetch(U, { signal: iptal.signal })`, K],
+  'yazma dosyasında koşullu yazma': [`import { get, ref, runTransaction, update } from 'firebase/database'\nrunTransaction(a, f)\nupdate(a, b)`, Y],
   'firebase okuma': [`import { get, getDatabase, onValue, ref } from 'firebase/database'`],
   'veriden bağlantı': [`const x = <a href={evrakLink}>Klasör</a>`],
   'galeri önizlemesi': [`const x = <img src={\`${ONIZLEME}\${id}&sz=w300\`} alt="" />`, G],
