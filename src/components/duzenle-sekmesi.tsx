@@ -160,7 +160,7 @@ export function DuzenleSekmesi({ satir, duzenle, gunluk }: {
           {kayitlar.slice(0, 10).map(([id, k]) => (
             <li key={id} className="flex items-start justify-between gap-3 text-xs">
               <div>
-                <div>{k.degisen.filter((x) => !x.yol.startsWith('evraklerManuel/')).map((x) => `${alanAdi(x.yol)}: ${yaz(x.eski)} → ${yaz(x.yeni)}`).join(' · ')}</div>
+                <div>{k.degisen.filter((x) => !x.yol.startsWith('evraklerManuel/')).map((x) => x.yol === 'ihtilaf' ? `${alanAdi(x.yol)}: ${x.eski ? 'var' : 'yok'} → ${x.yeni ? 'var' : 'yok'}` : `${alanAdi(x.yol)}: ${yaz(x.eski)} → ${yaz(x.yeni)}`).join(' · ')}</div>
                 <div className="text-muted-foreground">
                   {new Date(k.t).toLocaleString('tr-TR')} · {k.kim}
                   {k.durum !== 'tamam' && ` · ${k.durum === 'iptal' ? 'yazılmadı' : 'yarım kaldı'}`}
