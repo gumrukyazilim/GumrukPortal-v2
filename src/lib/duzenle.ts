@@ -204,14 +204,35 @@ export async function geriAl(depo: Depo, id: string, kim: Kim) {
   })
 }
 
-/** v2'nin yazdığı son değeri artık taşımayan alanlar: başka bir yerden (ör. portal) değiştirilmiş. */
+/**
+ * v2'nin değiştirdiği ama sonradan v2 ÖNCESİ değerine dönmüş alanlar: açık kalmış eski bir portal
+ * sekmesinin izi. Portalda yapılan yeni bir değişiklik uyarı vermez.
+ */
 export function sonradanDegisen(kayit: unknown, gunluk: DegisiklikKaydi[]): string[] {
-  const son = new Map<string, Deger>()
+  // Portal formu olmayan alanı '' olarak yazar.
+  const sade = (v: Deger | undefined) => (v === '' || v === undefined ? null : v)
+  const son = new Map<string, { eski: Deger; yeni: Deger }>()
   for (const k of [...gunluk].sort((a, b) => b.t - a.t)) {
-    if (k.durum !== 'tamam') continue
-    for (const x of k.degisen) if (x.yol !== 'ihtilaf' && !son.has(x.yol)) son.set(x.yol, x.yeni ?? null)
+    if (k.geriAlinan) {
+      // v2'den geri alma bilinçlidir: o alanlarda daha eski kayıtlara bakılmaz.
+      for (const x of k.degisen) if (!son.has(x.yol)) son.set(x.yol, { eski: null, yeni: null })
+      continue
+    }
+    if (k.durum !== 'tamam' && k.durum !== 'eksik') continue
+    for (const x of k.degisen) {
+      if (x.yol !== 'ihtilaf' && !x.yol.startsWith('evraklerManuel/') && !son.has(x.yol)) {
+        son.set(x.yol, { eski: sade(x.eski), yeni: sade(x.yeni) })
+      }
+    }
   }
-  return [...son].filter(([yol, v]) => degerOku(kayit, yol) !== v).map(([yol]) => yol)
+  return [...son]
+    .filter(([yol, v]) => v.eski !== v.yeni && sade(degerOku(kayit, yol)) === v.eski)
+    .map(([yol]) => yol)
+}
+
+export function alanAdi(yol: string): string {
+  if (yol === 'ihtilaf') return 'İhtilaflı'
+  return (TARIH_ALANLARI as Record<string, string>)[yol] ?? yol.replace('evrakler/', 'Evrak ')
 }
 
 /** İhtilaflı işareti araç kaydında değil ayrı düğümdedir; portalın toplu kaydı ona dokunamaz. */

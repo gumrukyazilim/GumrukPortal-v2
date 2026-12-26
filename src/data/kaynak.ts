@@ -8,7 +8,7 @@ import { ornekAraclar, ornekCari, ornekFirmalar, ornekGelecek, ornekKiymet } fro
 /**
  * Canlı adreste gerçek veri, diğer her yerde örnek veri açılır.
  *
- * Yerelde gerçek kayıtları görmek için v2/.env.local içine VITE_CANLI_OKU=1 yazılır.
+ * Yerelde gerçek kayıtları (salt okunur) görmek için v2/.env.local içine VITE_CANLI_OKU=1 yazılır.
  * Ayar yalnızca `npm run dev` altında ve localhost'ta geçerlidir; derlenen pakete girmez.
  * Bağlantı portal girişi ister; yazma yalnızca yöneticiye ve kayıt bazındadır (firebase-yaz.ts).
  *   ?kaynak=ornek    → örnek veri (yayında da)
@@ -85,7 +85,8 @@ export function useAraclar(bugun: Date): { veri: VeriDurumu; duzenle: Duzenle | 
     return is(depo, kayitKimligi('örnek'))
   }, [depoVerisi])
 
-  return { veri: FIREBASE ? durum : ornek, duzenle: yonetici ? duzenle : null }
+  // Yerelde canlı veriye bağlanıldığında yazma kapalıdır; düzenleme yalnızca yayındaki adreste.
+  return { veri: FIREBASE ? durum : ornek, duzenle: yonetici && !YEREL_CANLI ? duzenle : null }
 }
 
 export function useTarife(): { tarifeler: Tarifeler; yedek: boolean } {

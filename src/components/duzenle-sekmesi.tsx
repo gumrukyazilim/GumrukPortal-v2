@@ -5,7 +5,7 @@ import type { Duzenle } from '@/data/kaynak'
 import { evrakDurumlari, TSE_ETIKET, type AracSatiri, type TseDurum } from '@/lib/arac'
 import { tarihOku, tarihYaz } from '@/lib/bicim'
 import {
-  degerOku, degistir, etiketle, geriAl, sasiAnahtari, sonradanDegisen, TARIH_ALANLARI,
+  alanAdi, degerOku, degistir, etiketle, geriAl, sasiAnahtari, sonradanDegisen, TARIH_ALANLARI,
   type Degerler, type DegisiklikKaydi,
 } from '@/lib/duzenle'
 import { Bolum } from './detay'
@@ -20,9 +20,6 @@ const portalTarihi = (girdi: string) => (girdi ? tarihYaz(tarihOku(girdi)) : '')
 
 const yaz = (v: unknown) =>
   v === null || v === undefined || v === '' ? 'boş' : v === true ? 'tamam' : v === false ? 'eksik' : String(v)
-const alanAdi = (yol: string) =>
-  (TARIH_ALANLARI as Record<string, string>)[yol] ?? (yol === 'ihtilaf' ? 'İhtilaflı' : yol.replace('evrakler/', 'Evrak '))
-
 interface Bekleyen {
   baslik: string
   eski: string
@@ -95,7 +92,7 @@ export function DuzenleSekmesi({ satir, duzenle, gunluk }: {
 
       {ezilen.length > 0 && (
         <p className="border-b bg-amber-50 px-5 py-3 text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          v2'de yapılan değişiklik sonradan değişmiş: {ezilen.map(alanAdi).join(', ')}. Portalda eski bir sekme kaydetmiş olabilir.
+          v2'de yapılan değişiklik eski değerine dönmüş: {ezilen.map(alanAdi).join(', ')}. Portalda eski bir sekme kaydetmiş olabilir.
         </p>
       )}
 
@@ -163,13 +160,13 @@ export function DuzenleSekmesi({ satir, duzenle, gunluk }: {
           {kayitlar.slice(0, 10).map(([id, k]) => (
             <li key={id} className="flex items-start justify-between gap-3 text-xs">
               <div>
-                <div>{k.degisen.map((x) => `${alanAdi(x.yol)}: ${yaz(x.eski)} → ${yaz(x.yeni)}`).join(' · ')}</div>
+                <div>{k.degisen.filter((x) => !x.yol.startsWith('evraklerManuel/')).map((x) => `${alanAdi(x.yol)}: ${yaz(x.eski)} → ${yaz(x.yeni)}`).join(' · ')}</div>
                 <div className="text-muted-foreground">
                   {new Date(k.t).toLocaleString('tr-TR')} · {k.kim}
                   {k.durum !== 'tamam' && ` · ${k.durum === 'iptal' ? 'yazılmadı' : 'yarım kaldı'}`}
                 </div>
               </div>
-              {k.durum === 'tamam' && k.degisen[0]?.yol !== 'ihtilaf' && (
+              {(k.durum === 'tamam' || k.durum === 'eksik') && k.degisen[0]?.yol !== 'ihtilaf' && (
                 <Button type="button" size="sm" variant="ghost" disabled={mesgul}
                   onClick={() => {
                     setMesaj(null)

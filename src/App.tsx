@@ -17,7 +17,7 @@ import { SayfaBasligi } from '@/components/sayfa-basligi'
 import { Button } from '@/components/ui/button'
 import { YanMenu, MobilMenu, useMenuDar } from '@/components/yan-menu'
 import { KAYNAK_ETIKET, useAraclar, useBugun, useTarife } from '@/data/kaynak'
-import { sasiAnahtari } from '@/lib/duzenle'
+import { alanAdi, sasiAnahtari, sonradanDegisen } from '@/lib/duzenle'
 import { filtreKosulu, satirYap, type AracSatiri, type Filtre } from '@/lib/arac'
 import { eslesir, tarihYaz } from '@/lib/bicim'
 import type { CariFiltre } from '@/lib/cari'
@@ -95,6 +95,17 @@ export default function App() {
     })),
     [araclar, etiketler, tarifeler, bugun],
   )
+  // v2'de yapılıp eski bir portal sekmesince geri yazılmış görünen değişiklikler (günlük yalnız yöneticide).
+  const gunluk = veri.tur === 'hazir' ? veri.gunluk : null
+  const ezilenler = useMemo(() => {
+    const kayitlar = Object.values(gunluk ?? {})
+    if (!kayitlar.length) return []
+    return satirlar.flatMap((s) => {
+      const anahtar = sasiAnahtari(s.arac.sasi)
+      const alanlar = sonradanDegisen(s.arac, kayitlar.filter((k) => k.sasi === anahtar))
+      return alanlar.length ? [{ s, alanlar }] : []
+    })
+  }, [satirlar, gunluk])
   const secili = satirlar.find((s) => s.id === seciliId) ?? null
   const firmaKaydi = veri.tur === 'hazir' && secili ? veri.firmaMeta?.[secili.arac.firma ?? ''] : undefined
   const firmalar = useMemo(() => firmaListesi(satirlar.map((s) => s.arac.firma)), [satirlar])
@@ -220,6 +231,20 @@ export default function App() {
               <SayfaBasligi baslik="Araç Takip ve Operasyon" alt={`${tarihYaz(bugun)} itibarıyla`}>
                 <FirmaSecimi firmalar={firmalar} deger={firma} onSec={setFirma} />
               </SayfaBasligi>
+              {ezilenler.length > 0 && (
+                <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                  <p>v2'de yapılan değişiklik eski değerine dönmüş. Portalda eski bir sekme kaydetmiş olabilir:</p>
+                  <ul className="mt-1">
+                    {ezilenler.map(({ s, alanlar }) => (
+                      <li key={s.id}>
+                        <button type="button" className="cursor-pointer text-left underline" onClick={() => aracAc(s)}>
+                          {s.arac.marka} {s.arac.model} · {String(s.arac.sasi).slice(-6)}: {alanlar.map(alanAdi).join(', ')}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <KpiKartlari satirlar={firmaSatirlari} secili={filtre} onSec={setFiltre} />
               <AracTablosu
                 satirlar={yalnizEksik ? eksikliler : suzulen}

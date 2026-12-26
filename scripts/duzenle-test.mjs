@@ -147,8 +147,20 @@ await sina('sonradan değiştirilen alan fark edilir', async () => {
   await m.degistir(d, ist({ ekSure: '12.02.2026' }, { ekSure: '10.02.2026' }), kim())
   const kayitlar = () => gunluk(d).map(([, k]) => k)
   assert.deepEqual(m.sonradanDegisen(d.veri.decl[1], kayitlar()), [])
-  d.veri.decl[1].ekSure = ''
+  d.veri.decl[1].ekSure = '20.02.2026' // portalda yeni bir değer: uyarı yok
+  assert.deepEqual(m.sonradanDegisen(d.veri.decl[1], kayitlar()), [])
+  d.veri.decl[1].ekSure = '10.02.2026' // v2 öncesine dönüş
   assert.deepEqual(m.sonradanDegisen(d.veri.decl[1], kayitlar()), ['ekSure'])
+})
+await sina("eskiden olmayan alan '' olarak dönerse uyarır; v2 geri alması uyarmaz", async () => {
+  const d = sahte(veri())
+  const kayitlar = () => gunluk(d).map(([, k]) => k)
+  await m.degistir(d, ist({ antTarih: '06.02.2026' }, { antTarih: null }), kim())
+  d.veri.decl[1].antTarih = ''
+  assert.deepEqual(m.sonradanDegisen(d.veri.decl[1], kayitlar()), ['antTarih'])
+  d.veri.decl[1].antTarih = '06.02.2026'
+  await m.geriAl(d, gunluk(d)[0][0], kim())
+  assert.deepEqual(m.sonradanDegisen(d.veri.decl[1], kayitlar()), [])
 })
 await sina('ihtilaf işareti araç kaydına dokunmaz', async () => {
   const d = sahte(veri())
