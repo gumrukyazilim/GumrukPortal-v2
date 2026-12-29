@@ -17,6 +17,7 @@ import type { Duzenle } from '@/data/kaynak'
 import { sasiAnahtari, type DegisiklikKaydi } from '@/lib/duzenle'
 import { mukerrerIzleri, sasiSayisi, type Hazirlik } from '@/lib/tse-hazirlik'
 import { ArdiyeOzeti } from './ardiye-ozeti'
+import { BeyannameKarti } from './beyanname-karti'
 import { DilekceSekmesi } from './dilekce-sekmesi'
 import { DuzenleSekmesi } from './duzenle-sekmesi'
 import { Bolum, Satir } from './detay'
@@ -174,7 +175,7 @@ function BeyannameSekmesi({ satir }: SekmeProps) {
           <Satir ad="BTK yazı no">{d.btkYaziNo}</Satir>
         </dl>
         <p className="mt-2 text-xs text-muted-foreground">
-          Beyannameye yazılacak motor no, firmanın ÖTV muafiyetine göre değişir; mevcut portaldaki Beyanname Kartı'ndan alın.
+          Beyannameye yazılacak motor no, firmanın ÖTV muafiyetine göre değişir; Beyanname Kartı'ndan alın.
         </p>
       </Bolum>
 
@@ -380,6 +381,7 @@ export function AracCekmecesi({ satir, acik, yonetici, duzenle, gunluk, hazirlik
                 {satir.yaklasanTescil && <Rozet ton="turuncu">Tescil sınırı yaklaşıyor</Rozet>}
               </div>
               {yonetici && <DurumPaylas key={`paylas-${satir.id}`} satir={satir} />}
+              {yonetici && <div className="mt-2"><BeyannameKarti key={`kart-${satir.id}`} arac={d} vergiNo={vergiNo} /></div>}
             </SheetHeader>
             <div className="border-b px-5 pb-3">
               <TabsList className="w-full">

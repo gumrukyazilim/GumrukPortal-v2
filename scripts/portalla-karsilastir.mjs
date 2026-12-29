@@ -43,7 +43,7 @@ portal.window = portal
 vm.runInContext(kod, portal)
 
 const paket = await rolldown({
-  input: [...['arac', 'bicim', 'ardiye', 'kunye', 'cari', 'durum-mesaji', 'cari-yaz', 'tse-hazirlik', 'dilekce', 'dilekce-sablonlari'].map((m) => yol(`../src/lib/${m}.ts`)), yol('../src/components/ardiye-sablonu.tsx')],
+  input: [...['arac', 'bicim', 'ardiye', 'kunye', 'cari', 'durum-mesaji', 'cari-yaz', 'tse-hazirlik', 'dilekce', 'dilekce-sablonlari', 'beyanname-karti'].map((m) => yol(`../src/lib/${m}.ts`)), yol('../src/components/ardiye-sablonu.tsx')],
   external: /^react/,
 })
 const { output } = await paket.generate({ format: 'esm' })
@@ -420,8 +420,87 @@ for (let i = 0; i < 1000; i++) {
   esit('ardiye dosya adı', p.dosyaAdi, `${y.dosyaAdi}.pdf`, d)
 }
 
+// Beyanname Kartı: portalın bkKartDoldur'u sahte bir DOM'da çalışır, v2'nin alanlarıyla karşılaştırılır.
+const beyanname = await yukle('beyanname-karti')
+const bankaListesi = JSON.parse(readFileSync(yol('../src/data/banka-kodlari.json'), 'utf8'))
+const ogeler = {}
+const duzMetin = (h) => h
+  .replace(/<span class="yakit-gtip-uyari"[\s\S]*?<\/span>/g, '')
+  .replace(/<select[\s\S]*?<\/select>|<button[\s\S]*?<\/button>|<(div|span) class="(no-print|bk-yakit-ek|bk-motor|mense)[\s\S]*?<\/\1>/g, '')
+  .replace(/<[^>]*no-print[^>]*>[^<]*<\/span>/g, '').replace(/<\/div>/g, ' ').replace(/<[^>]+>/g, '')
+  .replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim()
+const oge = (id) => (ogeler[id] ??= {
+  _h: '', set innerHTML(v) { this._h = String(v) }, get innerHTML() { return this._h },
+  set textContent(v) { this._h = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;') }, get textContent() { return duzMetin(this._h) },
+  value: '', options: { length: 1 }, dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} },
+  setAttribute() {}, addEventListener() {}, querySelectorAll: () => [], parentNode: { insertAdjacentElement() {} }, remove() {},
+})
+const kart = vm.createContext({
+  console, localStorage: { getItem: () => null, setItem() {} }, navigator: {}, setTimeout, clearTimeout,
+  document: { getElementById: oge, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] },
+})
+kart.window = kart
+kart.addEventListener = () => {}
+for (const k of [
+  parca('window.fixExcelDate=function', 'window.formatNumber=function'),
+  parca('window.formatNumber=function', '\n'),
+  parca('window.MARKA_MENSE_MAP = [', '// Akıllı menşe motoru'),
+  parca('window.MENSE_FABRIKA = [', '// Yeşil menşe rozeti'),
+  parca('window.bkVinUlke = function', 'window.getMenseiFromVIN'),
+  readFileSync(yol('../../banka-kodu-listesi.js'), 'utf8'),
+  parca('window.BEYANNAME_FIRMA_SABITLERI = {', '// ─── ANA AÇMA FONKSİYONU'),
+]) vm.runInContext(k, kart)
+
+const ALANLAR = [
+  ['bk-unvan', 'Firma Unvanı'], ['bk-vno', 'Vergi No'], ['bk-otv-muaf', 'TPS ÖTV Muafiyet No (234/1)'],
+  ['bk-rejim', '37. Kutu Rejim Kodu'], ['bk-iliski', 'Alıcı / Satıcı İlişkisi'], ['bk-sasi', 'Şasi No (VIN)'],
+  ['bk-gtip', 'GTİP Kodu'], ['bk-teslim', 'Teslim Şekli'], ['bk-cikis-ulke', 'Çıkış Ülkesi'], ['bk-gonderici', 'Gönderici / İhracatçı'],
+  ['bk-giris-gumruk', 'Giriş Gümrük Kapısı & Kodu'], ['bk-tir-plaka', 'Taşıyıcı Tır Plakası'], ['bk-tir-ulke', 'Taşıyıcı Ülke'],
+  ['bk-tir-kod', 'Plaka / BİLGE Kodu'], ['bk-ozet-beyan', 'Özet Beyan No'], ['bk-kap', 'Kap Adedi'], ['bk-ticari-ad', 'Araç Ticari Adı'],
+  ['bk-motor-no', 'Motor Numarası'], ['bk-motor-guc', 'Motor Gücü (kW)'], ['bk-motor-hacim', 'Motor Silindir Hacmi (cm³)'],
+  ['bk-silindir', 'Silindir Sayısı'], ['bk-yakit', 'Yakıt Türü'], ['bk-net', 'Net Ağırlık (38. Kutu)'],
+  ['bk-tse', 'TPS TSE Belge No / Tarih'], ['bk-btk', 'TPS BTK IMEI Yazı No'], ['bk-imei', 'Cihaz IMEI Numarası'],
+  ['bk-bilge-banka-kod', 'BİLGE 28. Kutu Kodu (12 Hane)'], ['bk-banka-ad', '28. Kutu Banka / Şube Adı'],
+]
+// Portal boş alanı "-" ya da yalnız birim/ayraçla basar; v2 boş bırakıp "eksik" der.
+const sadelestir = (s) => (/^(-|\/|- \/ -| *(kW|cm³|Silindir|EUR))?$/.test(s) ? '' : s.replace(/^- \/ | \/ -$|^\/ | \/$/g, '').trim())
+for (let i = 0; i < 4000; i++) {
+  const d = {
+    firma: sec(['ŞAMNU GT', 'FF OTOMOTİV', 'MASKAR', 'ÖRNEK OTO', 'DEMO LTD']),
+    sasi: sec(['WAUZZZG82VD000001', 'WVWZZZCD8SW000002', 'W1NTEST0000000003', '1FATEST0000000004', 'WAUZZZF29VN000005', 'ABC123', '']),
+    marka: sec(['AUDI', 'FORD', 'BMW', '']), model: sec(['Q7 50 TDI', 'MUSTANG GT', 'X5 XDRIVE', '']),
+    yil: sec(['2026', '']), renk: sec(['GRİ', '']), gtip: sec(['8703.50.00.00.00', '8703.23.19.00.00', '8703.80', '8704.21', '']),
+    yakitTuru: sec(['Benzin', 'Dizel', 'Elektrikli', 'Dizel+Elektrikli', 'Hibrit', '']),
+    silindirHacmi: sec(['2967', '1498', '']), silindirSayisi: sec(['6', '80', '']), motorGucu: sec(['220', '2', '']),
+    ticariAd: sec(['Q7 50TDI', 'Ticari Adı:', '']), tseSablon: sec([undefined, { 'tse-motorGucu': '210' }, { 'tse-ithalatUlkesi': 'BELÇİKA' }]),
+    motorNo: sec(['', 'MTR123']), motorNoManuel: sec([false, true]), otvMuafiyetAck: sec(['', '', 'İhtiyaca Binaen DEMC', 'Elle açıklama']),
+    teslim: sec(['CIF', 'EXW', 'FCA', '']), teslimKart: sec([undefined, undefined, 'CIF / İSTANBUL']),
+    cikisUlke: sec([undefined, '038 — AVUSTURYA']), gonderici: sec(['25DE000971273 - MY GARAGE GMBH', 'MY GARAGE GMBH', 'MY GARAGE 25DE000971273', '']),
+    girisGumrukKodu: sec([undefined, '220300', '341200']), tirPlaka: sec(['34 NUG 894', 'CB 1234 AB', 'M AB 123 /D', 'TIR 112 / 16 BDG 958', '']),
+    tirUlke: sec(['', 'ALMANYA']), ozetBeyan: sec(['26DE335298753583K4', '']), rejimKodu: sec(['', '4000', '4071', '5100']),
+    antTarih: sec(['', '', '17.12.2026']), net: sec(['2654', '2.654', '1850,5', 'yok', '']),
+    tseBelgeNo: sec(['123/1', '']), tseTarih: sec(['04.11.2026', '']), btkYaziNo: sec(['2645', '2645/2', '']),
+    imei: sec(['351940282827254', '']), brut: sec(['990000000000001', '']),
+    fatura: sec([94000, '94.000', '']), bilgeBankaKodu: sec(['001500467016', '001000914034', '', '123']),
+    transferler: sec([undefined, [{ belgeId: '26000000150887000218931', tutar: '77000', tarih: '18.09.2026', bankaAdi: 'VAKIFBANK', subeAdi: 'FOMARA' }]]),
+  }
+  for (const k in ogeler) delete ogeler[k]
+  kart._bkAktif = { d: structuredClone(d), firmaKey: kart.bkFirmaAnahtari(d.firma) }
+  kart.declarationsData = []
+  kart.firmData = {}
+  kart.bkKartDoldur()
+  const v = beyanname.beyannameKarti(d, { bankaListesi })
+  const alanlar = v.bolumler.flatMap((b) => b.alanlar)
+  for (const [id, ad] of ALANLAR) {
+    let eski = duzMetin(ogeler[id]?._h ?? '')
+    // Kayıtta vergi no yoksa portal firma kartından bakar; burada firma kartı yok.
+    esit(`beyanname ${ad}`, sadelestir(eski), sadelestir(alanlar.find((a) => a.ad === ad).deger), d)
+  }
+}
+
 console.log(`${sayi} karşılaştırma, ${farklar.length} fark`)
 if (farklar.length) {
   console.log(farklar.slice(0, 8))
+  console.log([...new Set(farklar.map((f) => f.ad))].map((ad) => { const l = farklar.filter((f) => f.ad === ad); return `${ad}: ${l.length} | eski=${l[0].eski} | yeni=${l[0].yeni}` }).join('\n'))
   process.exit(1)
 }

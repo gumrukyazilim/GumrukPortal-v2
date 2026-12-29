@@ -59,6 +59,7 @@ export interface Arac {
   tirPlaka?: string
   plaka?: string
   tirUlke?: string
+  tirUlkeKodu?: string
   girisGumrukKodu?: string | number
   mrnNo?: string
   faturaNo?: string
@@ -107,6 +108,37 @@ export interface Arac {
   cocUrl?: string
   cocTrUrl?: string
   not?: string
+  // Beyanname Kartı'nın okuduğu alanlar
+  cikisUlke?: string
+  gondericiKodu?: string
+  teslimKart?: string
+  rejimKodu?: string
+  rejimKoduManuel?: boolean
+  motorNoManuel?: boolean
+  otvMuafiyetAck?: string
+  otvOrani?: string | number
+  otvOran?: string | number
+  otv?: string | number
+  motorGucu?: string | number
+  kw?: string | number
+  silindirHacmi?: string | number
+  motorHacmi?: string | number
+  cc?: string | number
+  motor?: string
+  silindirSayisi?: string | number
+  ticariAd?: string
+  ceker?: string
+  dortCeker?: boolean | string
+  tseTarih?: string
+  vergiNo?: string
+  firmaVergiNo?: string
+  navlunToplam?: string | number
+  navlunManuel?: boolean
+  antrepoTarihi?: string
+  antrepoBeyanname?: string
+  antrepoNo?: string
+  antrepoEvrakVar?: boolean
+  evrakAlanlari?: Record<string, unknown>
 }
 
 /** Portal `kiymet` kaydı. */
