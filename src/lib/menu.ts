@@ -1,9 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import {
-  Building2, Calculator, Car, ChartColumn, FileSearch, FileText, Layers, PackageCheck, Ship, Wallet, type LucideIcon,
+  Building2, Calculator, Car, ChartColumn, FileSearch, FileText, History, Layers, PackageCheck, Ship, Wallet, type LucideIcon,
 } from 'lucide-react'
 
-export type SayfaId = 'gelen' | 'kiymet' | 'gelecek' | 'ozet-beyan' | 'cari' | 'firma' | 'analiz'
+export type SayfaId = 'gelen' | 'kiymet' | 'gelecek' | 'ozet-beyan' | 'cari' | 'firma' | 'analiz' | 'gunluk'
 
 interface Ortak {
   ad: string
@@ -37,6 +37,7 @@ export const MENU: { baslik: string; ogeler: MenuOgesi[] }[] = [
       { id: 'cari', ad: 'Cari Kartlar', ikon: Wallet, yonetici: true },
       { id: 'firma', ad: 'Firma Arşivi', ikon: Building2, yonetici: true },
       { id: 'analiz', ad: 'Analiz', ikon: ChartColumn },
+      { id: 'gunluk', ad: 'Değişiklik Günlüğü', ikon: History, yonetici: true },
     ],
   },
   {

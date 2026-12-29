@@ -2,6 +2,7 @@
 // ve `update` kullanımına izin verir; `set`, `remove`, `push` her yerde yasaktır.
 // Neyin, hangi koşulla yazılacağı lib/duzenle.ts'tedir.
 import { get, ref, runTransaction, update } from 'firebase/database'
+import { cariYoluUygun, listeFarkiUygun } from '@/lib/cari-yaz'
 import { kayitYoluUygun, yamaYoluUygun, type Depo } from '@/lib/duzenle'
 import { auth, db } from './firebase-oku'
 
@@ -19,6 +20,20 @@ export async function yaziciAc(kok: string): Promise<{ depo: Depo; kim: string }
       if (!kayitYoluUygun(yol)) throw new Error(`Yazılamaz yol: ${yol}`)
       const sonuc = await runTransaction(ref(db, `${kok}/${yol}`), fn, { applyLocally: false })
       return sonuc.committed && sonuc.snapshot.exists()
+    },
+    listeIslem: async (yol, fn) => {
+      if (!cariYoluUygun(yol)) throw new Error(`Yazılamaz yol: ${yol}`)
+      let yazilacak = false
+      const sonuc = await runTransaction(ref(db, `${kok}/${yol}`), (mevcut: unknown) => {
+        const yeni = fn(mevcut)
+        yazilacak = yeni !== null && yeni !== undefined
+        if (yazilacak && !listeFarkiUygun(mevcut, yeni)) {
+          yazilacak = false
+          return undefined
+        }
+        return yeni
+      }, { applyLocally: false })
+      return sonuc.committed && yazilacak
     },
     guncelle: async (yama) => {
       const yasak = Object.keys(yama).find((y) => !yamaYoluUygun(y))

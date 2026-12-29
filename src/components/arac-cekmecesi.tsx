@@ -16,6 +16,7 @@ import type { Arac, Transfer } from '@/lib/tipler'
 import type { Duzenle } from '@/data/kaynak'
 import type { DegisiklikKaydi } from '@/lib/duzenle'
 import { ArdiyeOzeti } from './ardiye-ozeti'
+import { DilekceSekmesi } from './dilekce-sekmesi'
 import { DuzenleSekmesi } from './duzenle-sekmesi'
 import { Bolum, Satir } from './detay'
 import { EvrakGalerisi } from './evrak-galerisi'
@@ -383,6 +384,7 @@ export function AracCekmecesi({ satir, acik, yonetici, duzenle, gunluk, tarifele
                   </TabsTrigger>
                 ))}
                 {duzenle && <TabsTrigger value="duzenle">Düzenle</TabsTrigger>}
+                {duzenle && <TabsTrigger value="dilekce">Dilekçe</TabsTrigger>}
               </TabsList>
             </div>
             {SEKMELER.map(({ id, Icerik }) => (
@@ -394,6 +396,11 @@ export function AracCekmecesi({ satir, acik, yonetici, duzenle, gunluk, tarifele
             {duzenle && (
               <TabsContent key={`${satir.id}-duzenle`} value="duzenle" className="min-h-0 overflow-y-auto">
                 <DuzenleSekmesi satir={satir} duzenle={duzenle} gunluk={gunluk} />
+              </TabsContent>
+            )}
+            {duzenle && (
+              <TabsContent key={`${satir.id}-dilekce`} value="dilekce" className="min-h-0 overflow-y-auto">
+                <DilekceSekmesi satir={satir} vergiNo={vergiNo} bugun={bugun} />
               </TabsContent>
             )}
             {yonetici && <PortalKisayollari sasi={d.sasi} />}

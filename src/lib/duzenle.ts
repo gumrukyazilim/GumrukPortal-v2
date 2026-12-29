@@ -12,6 +12,8 @@ export const TARIH_ALANLARI = {
   tekitTarih: 'Tekit tarihi',
 } as const
 
+export const NOT_SINIRI = 1000
+
 const ROZETLER = ['ATR', 'COO', 'COC', 'ART44', 'ONAY', 'IMEI', 'EORI', 'T_ID', 'N_FATURA']
 
 /** `null` = alan kayıtta yok. Geri alınca alan yine yok olur. */
@@ -23,6 +25,8 @@ export interface Depo {
   oku(yol: string): Promise<unknown>
   /** Koşullu yazma: `fn` undefined dönerse vazgeçilir. Kayıt yazıldıysa true. */
   islem(yol: string, fn: (mevcut: unknown) => unknown): Promise<boolean>
+  /** Cari kart listesi için koşullu yazma; liste boşalsa da yazıldıysa true. */
+  listeIslem(yol: string, fn: (mevcut: unknown) => unknown): Promise<boolean>
   guncelle(yama: Record<string, unknown>): Promise<void>
 }
 
@@ -52,7 +56,7 @@ export const sasiAnahtari = (s: unknown) => String(s ?? '').toUpperCase().replac
 
 /** Depoya yazılabilecek yerler. Listenin tamamı (decl, firm, kiymet) hiçbir zaman yazılmaz. */
 export const kayitYoluUygun = (yol: string) => /^(decl\/\d+|kiymet\/\d+|firm\/[^/.#$[\]]+\/\d+)$/.test(yol)
-export const yamaYoluUygun = (yol: string) => /^(_meta|v2Kayit\/[\w-]+(\/durum)?|v2Etiket\/[A-Z0-9]+)$/.test(yol)
+export const yamaYoluUygun = (yol: string) => /^(_meta|v2Kayit\/[\w-]+(\/durum)?|v2CariKayit\/[\w-]+(\/durum)?|v2Etiket\/[A-Z0-9]+)$/.test(yol)
 
 function tarihUygun(v: Deger): boolean {
   if (v === '') return true
@@ -64,6 +68,7 @@ function tarihUygun(v: Deger): boolean {
 
 /** Kullanıcının girebileceği değerler. Geri almada eski değer olduğu gibi yazılır. */
 function yeniUygun(yol: string, v: Deger): boolean {
+  if (yol === 'not') return typeof v === 'string' && v.length <= NOT_SINIRI
   if (yol in TARIH_ALANLARI) return tarihUygun(v)
   if (yol === 'evrakler/TSE') return v === 0 || v === 1 || v === 2
   const m = yol.match(/^evrakler(?:Manuel)?\/(\w+)$/)
@@ -71,7 +76,7 @@ function yeniUygun(yol: string, v: Deger): boolean {
 }
 
 export const yolIzinli = (yol: string) =>
-  yol in TARIH_ALANLARI || yol === 'evrakler/TSE' ||
+  yol in TARIH_ALANLARI || yol === 'not' || yol === 'evrakler/TSE' ||
   ROZETLER.some((r) => yol === `evrakler/${r}` || yol === `evraklerManuel/${r}`)
 
 type Kayit = Record<string, unknown>
@@ -128,7 +133,7 @@ export interface Istek {
   gorulen: Degerler
 }
 
-interface Kim {
+export interface Kim {
   kim: string
   simdi: number
   kayitNo: string
@@ -232,6 +237,7 @@ export function sonradanDegisen(kayit: unknown, gunluk: DegisiklikKaydi[]): stri
 
 export function alanAdi(yol: string): string {
   if (yol === 'ihtilaf') return 'İhtilaflı'
+  if (yol === 'not') return 'Not'
   return (TARIH_ALANLARI as Record<string, string>)[yol] ?? yol.replace('evrakler/', 'Evrak ')
 }
 

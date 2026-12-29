@@ -49,7 +49,7 @@ export function useAraclar(bugun: Date): { veri: VeriDurumu; duzenle: Duzenle | 
       tur: 'hazir', araclar, yonetici, kiymet: ornekKiymet(araclar),
       gelecek: yonetici ? ornekGelecek(bugun, araclar) : null, gelecekSilinen: yonetici ? {} : null,
       cari: yonetici ? ornekCari(bugun, araclar) : null, ...ornekFirmalar(yonetici),
-      etiketler: {}, gunluk: yonetici ? {} : null,
+      etiketler: {}, gunluk: yonetici ? {} : null, cariGunluk: yonetici ? {} : null,
     }
   })
   const [durum, setDurum] = useState<VeriDurumu>({ tur: 'yukleniyor' })
@@ -71,6 +71,7 @@ export function useAraclar(bugun: Date): { veri: VeriDurumu; duzenle: Duzenle | 
 
   const [depoVerisi] = useState(() => ({
     decl: structuredClone(ornek.araclar), firm: {}, kiymet: structuredClone(ornek.kiymet), v2Etiket: {}, v2Kayit: {},
+    cariData: structuredClone(ornek.cari ?? {}), v2CariKayit: {},
   }))
   const yonetici = FIREBASE ? durum.tur === 'hazir' && durum.yonetici : ornek.yonetici
   const duzenle = useCallback<Duzenle>(async (is) => {
@@ -80,7 +81,10 @@ export function useAraclar(bugun: Date): { veri: VeriDurumu; duzenle: Duzenle | 
     }
     const depo = ornekDepo(depoVerisi, () => {
       const v = structuredClone(depoVerisi)
-      setOrnek((o) => ({ ...o, araclar: v.decl, kiymet: v.kiymet, etiketler: v.v2Etiket, gunluk: v.v2Kayit }))
+      setOrnek((o) => ({
+        ...o, araclar: v.decl, kiymet: v.kiymet, etiketler: v.v2Etiket, gunluk: v.v2Kayit,
+        cari: o.cari && v.cariData, cariGunluk: v.v2CariKayit,
+      }))
     })
     return is(depo, kayitKimligi('örnek'))
   }, [depoVerisi])

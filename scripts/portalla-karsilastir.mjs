@@ -43,7 +43,7 @@ portal.window = portal
 vm.runInContext(kod, portal)
 
 const paket = await rolldown({
-  input: [...['arac', 'bicim', 'ardiye', 'kunye', 'cari', 'durum-mesaji'].map((m) => yol(`../src/lib/${m}.ts`)), yol('../src/components/ardiye-sablonu.tsx')],
+  input: [...['arac', 'bicim', 'ardiye', 'kunye', 'cari', 'durum-mesaji', 'cari-yaz', 'dilekce', 'dilekce-sablonlari'].map((m) => yol(`../src/lib/${m}.ts`)), yol('../src/components/ardiye-sablonu.tsx')],
   external: /^react/,
 })
 const { output } = await paket.generate({ format: 'esm' })
@@ -60,6 +60,9 @@ const ardiye = await yukle('ardiye')
 const kunye = await yukle('kunye')
 const cari = await yukle('cari')
 const mesaj = await yukle('durum-mesaji')
+const cariYaz = await yukle('cari-yaz')
+const dilekce = await yukle('dilekce')
+const { SABLONLAR } = await yukle('dilekce-sablonlari')
 const { ArdiyeSablonu } = await yukle('ardiye-sablonu')
 
 let tohum = 20261221
@@ -183,6 +186,102 @@ for (let i = 0; i < 5_000; i++) {
   esit('cari ₺', yuvarla(b.t), yuvarla(y.t), liste)
   esit('ön ödeme €', yuvarla(a.g), yuvarla(y.avans.g), liste)
   esit('ön ödeme ₺', yuvarla(a.t), yuvarla(y.avans.t), liste)
+}
+
+// Cari hareket ekleme: portalın kendi kayıt fonksiyonlarıyla aynı satır ve aynı bakiye
+{
+  const alan = {}
+  let kutular = []
+  const sahteDom = {
+    getElementById: (id) => (id in alan ? { value: alan[id], remove() {} } : null),
+    querySelectorAll: () => kutular.map((value) => ({ value })),
+  }
+  const p = vm.createContext({ console, document: sahteDom, saveCariData() {}, alert: (m) => { throw new Error(m) } })
+  p.window = p
+  p.renderCariTable = () => {}
+  p.formatTRDate = () => bicim.tarihYaz(bugun)
+  p.formatNumber = String
+  vm.runInContext([
+    parca('window._hareketKaydetYeni = function', 'window.cariHareketSilByGroup = function'),
+    parca('window._thKaydet = function', '// --- AKILLI TAHSİLAT'),
+  ].join('\n'), p)
+  const sirali = (o) => JSON.stringify(o, Object.keys(o).filter((k) => k !== 'v2Id').sort())
+  for (let i = 0; i < 2_000; i++) {
+    const tur = sec(['borc', 'tahsilat'])
+    const birim = sec(['g', 't', 'gt'])
+    const tutar = () => Math.round(rast() * 5_000_000) / 100 + 1
+    const g = birim !== 't' ? tutar() : 0
+    const t = tur === 'tahsilat' ? (g ? 0 : tutar()) : birim !== 'g' ? tutar() : 0
+    const sasi = sec(['', 'ORNEK000001'])
+    const aciklama = sec(['BMW X5', 'Örnek işlem', 'Nakit'])
+    const eski = [{ aciklama: 'devir', gumrukBedeli: sec([0, 300, -900]), tseBedeli: sec([0, 4000]) }]
+    p.cariData = { F: structuredClone(eski) }
+    for (const k of Object.keys(alan)) delete alan[k]
+    alan['cari-firma-sec'] = 'F'
+    if (tur === 'borc') {
+      kutular = sasi ? [`${aciklama}|${sasi}`] : []
+      Object.assign(alan, { 'hareket-manuel-input': aciklama, 'hareket-gumruk-input': String(g), 'hareket-tse-input': String(t) })
+      p._hareketKaydetYeni(-1)
+    } else {
+      p._thSecimBirim = g ? 'EUR' : 'TRY'
+      Object.assign(alan, { 'th-tutar': String(g || t), 'th-aciklama': aciklama })
+      p._thKaydet()
+    }
+    const yeni = cariYaz.satirKur({ tur, g, t, aciklama, sasi: tur === 'borc' ? sasi : '' }, 'v2-x', bugun)
+    esit('cari satırı', sirali(p.cariData.F[0]), sirali(yeni), { tur, g, t })
+    const b = portal.kartBakiyesi(p.cariData.F)
+    const y = cariYaz.bakiye([yeni, ...eski])
+    esit('ekleme sonrası €', Math.round(b.g * 100), Math.round(y.g * 100), eski)
+    esit('ekleme sonrası ₺', Math.round(b.t * 100), Math.round(y.t * 100), eski)
+  }
+}
+
+// Dilekçe taslağı: aynı alanlarla portalın ürettiği belgede v2'nin her paragrafı geçmeli
+{
+  const alan = {}
+  const p = vm.createContext({ console })
+  p.window = p
+  p.document = { getElementById: (id) => (id in alan ? { get value() { return alan[id] }, set value(v) { alan[id] = v } } : null) }
+  vm.runInContext([
+    parca('window._dlkBugunBosluklu =', 'window._dlkFirmaKimlik ='),
+    parca('window.parseParaTR = function', 'window._dlkNum ='),
+    parca('window.kiymetEksikBeyanFarki =', 'window.DILEKCE_SABLONLARI = {'),
+    `${parca('window.DILEKCE_SABLONLARI = {', '\n};')}\n};`,
+    parca('window._dlkDate = function', 'window._dlkAlanId ='),
+    parca('window._dlkPara = function', '// Bugünün tarihi GG.AA.YYYY'),
+    `window._dlkBugun = () => '' `,
+    parca('window.dilekceHtmlUret = function', 'window.dilekceOnizleGuncelle = function'),
+    parca('window.cleanBrand = function', '};') + '};',
+    parca('window.findDistributor = function', '\n};') + '\n};',
+  ].join('\n'), p)
+  p._dlkAlanId = (a) => a.domId || `dlk-f-${a.id}`
+  p._dlkEsc = (x) => String(x ?? '')
+  p.getFirmaDetay = (f) => ({ tamUnvan: f, imzaYetkilisi: '........................', adres: '', vergiDairesi: '', vergiNo: '' })
+  const duz = (x) => String(x).replace(/<br>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+
+  for (const marka of ['BMW', 'Land Rover', 'MERCEDES-BENZ', 'audi', 'Citroën', 'CHEVROLET', 'bilinmeyen']) {
+    esit('distribütör', p.findDistributor(marka).replace(/^\.+$/, ''), dilekce.distributorBul(marka), marka)
+  }
+  for (const [anahtar, s] of Object.entries(SABLONLAR)) {
+    for (let i = 0; i < 60; i++) {
+      for (const k of Object.keys(alan)) delete alan[k]
+      const girilen = {}
+      for (const a of s.alanlar) {
+        if (a.hesaplanan) continue
+        const bos = rast() < 0.3 && a.id !== 'distributor'
+        const v = bos ? '' : a.tip === 'date' ? '2026-03-09' : a.etiket.includes('€') ? sec(['12500', '98.750,50', '140000']) : `${a.id.toUpperCase()}-X`
+        girilen[a.id] = alan[p._dlkAlanId(p.DILEKCE_SABLONLARI[anahtar].alanlar.find((x) => x.id === a.id))] = v
+      }
+      const belge = duz(p.dilekceHtmlUret(anahtar))
+      const govde = dilekce.dilekceMetni(anahtar, girilen, bugun)
+        .replace(/^[^\n]*\n/, '').replace(/\n?Saygılarımızla[\s\S]*$/i, '')
+      for (const blok of govde.split(/\n\s*\n/)) {
+        const b = duz(blok.trim().replace(/^konu\s*:/i, '').replace(/^\s*ekler\s*:/i, ''))
+        if (!b || /^\.{3,}$/.test(b) || /^\d{1,2}\.\d{1,2}\.\d{4}$/.test(b)) continue
+        esit(`dilekçe ${anahtar}`, true, belge.includes(b), { b, belge })
+      }
+    }
+  }
 }
 
 // WhatsApp mesajı: evraklar elle işaretliyken portalın metniyle harfi harfine aynı olmalı

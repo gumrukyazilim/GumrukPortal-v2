@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { degisiklikYazisi, geriAlinabilir, gunlukDurumlari, DURUM_ADI, yaz } from '@/lib/gunluk'
 import type { Duzenle } from '@/data/kaynak'
 import { evrakDurumlari, TSE_ETIKET, type AracSatiri, type TseDurum } from '@/lib/arac'
 import { tarihOku, tarihYaz } from '@/lib/bicim'
 import {
-  alanAdi, degerOku, degistir, etiketle, geriAl, sasiAnahtari, sonradanDegisen, TARIH_ALANLARI,
+  alanAdi, degerOku, degistir, NOT_SINIRI, etiketle, geriAl, sasiAnahtari, sonradanDegisen, TARIH_ALANLARI,
   type Degerler, type DegisiklikKaydi,
 } from '@/lib/duzenle'
 import { Bolum } from './detay'
@@ -18,8 +20,6 @@ const girdiTarihi = (ham: unknown) => {
 }
 const portalTarihi = (girdi: string) => (girdi ? tarihYaz(tarihOku(girdi)) : '')
 
-const yaz = (v: unknown) =>
-  v === null || v === undefined || v === '' ? 'boş' : v === true ? 'tamam' : v === false ? 'eksik' : String(v)
 interface Bekleyen {
   baslik: string
   eski: string
@@ -68,6 +68,9 @@ export function DuzenleSekmesi({ satir, duzenle, gunluk }: {
     .filter(([, k]) => k.sasi === anahtar)
     .sort(([, a], [, b]) => b.t - a.t)
 
+  const durumlar = gunlukDurumlari(gunluk ?? {})
+  const eskiNot = String(d.not ?? '')
+  const yeniNot = girdiler.not ?? eskiNot
   const ezilen = sonradanDegisen(d, kayitlar.map(([, k]) => k))
 
   return (
@@ -116,6 +119,14 @@ export function DuzenleSekmesi({ satir, duzenle, gunluk }: {
         </div>
       </Bolum>
 
+      <Bolum baslik="Not">
+        <Textarea aria-label="Araç notu" maxLength={NOT_SINIRI} value={yeniNot} onChange={(e) => setGirdiler({ ...girdiler, not: e.target.value })} />
+        <Button type="button" size="sm" variant="outline" className="mt-2" disabled={yeniNot === eskiNot || mesgul}
+          onClick={() => iste('Not', { not: yeniNot }, yaz(eskiNot), yaz(yeniNot))}>
+          Notu kaydet
+        </Button>
+      </Bolum>
+
       <Bolum baslik="TSE durumu">
         <div className="flex flex-wrap gap-2">
           {([0, 1, 2] as TseDurum[]).map((t) => (
@@ -160,13 +171,13 @@ export function DuzenleSekmesi({ satir, duzenle, gunluk }: {
           {kayitlar.slice(0, 10).map(([id, k]) => (
             <li key={id} className="flex items-start justify-between gap-3 text-xs">
               <div>
-                <div>{k.degisen.filter((x) => !x.yol.startsWith('evraklerManuel/')).map((x) => x.yol === 'ihtilaf' ? `${alanAdi(x.yol)}: ${x.eski ? 'var' : 'yok'} → ${x.yeni ? 'var' : 'yok'}` : `${alanAdi(x.yol)}: ${yaz(x.eski)} → ${yaz(x.yeni)}`).join(' · ')}</div>
+                <div>{degisiklikYazisi(k)}</div>
                 <div className="text-muted-foreground">
                   {new Date(k.t).toLocaleString('tr-TR')} · {k.kim}
-                  {k.durum !== 'tamam' && ` · ${k.durum === 'iptal' ? 'yazılmadı' : 'yarım kaldı'}`}
+                  {DURUM_ADI[durumlar[id]] && ` · ${DURUM_ADI[durumlar[id]]}`}
                 </div>
               </div>
-              {(k.durum === 'tamam' || k.durum === 'eksik') && k.degisen[0]?.yol !== 'ihtilaf' && (
+              {geriAlinabilir(k, durumlar[id]) && k.degisen[0]?.yol !== 'ihtilaf' && (
                 <Button type="button" size="sm" variant="ghost" disabled={mesgul}
                   onClick={() => {
                     setMesaj(null)

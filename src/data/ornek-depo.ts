@@ -21,6 +21,13 @@ export function ornekDepo(veri: Nesne, degisti: () => void): Depo {
       degisti()
       return true
     },
+    listeIslem: async (yol, fn) => {
+      const sonuc = fn(structuredClone(oku(yol)))
+      if (sonuc === undefined || sonuc === null) return false
+      koy(yol, sonuc)
+      degisti()
+      return true
+    },
     guncelle: async (yama) => {
       for (const [yol, deger] of Object.entries(yama)) koy(yol, deger)
       degisti()

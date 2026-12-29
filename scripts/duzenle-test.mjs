@@ -172,3 +172,114 @@ await sina('ihtilaf işareti araç kaydına dokunmaz', async () => {
   assert.deepEqual(d.yazilan, [])
 })
 console.log(`Yazma kuralları: ${sayi} durum geçti.`)
+
+// --- Faz 3B: not, cari hareket ve günlük durumu ---
+const yukle = async (ad) => {
+  const p = await rolldown({ input: fileURLToPath(new URL(`../src/lib/${ad}.ts`, import.meta.url)) })
+  const h = new URL(`../node_modules/.tmp/${ad}.mjs`, import.meta.url)
+  writeFileSync(h, (await p.generate({ format: 'esm' })).output[0].code)
+  return import(h.href)
+}
+const c = await yukle('cari-yaz')
+const g = await yukle('gunluk')
+sayi = 0
+function cariSahte(liste) {
+  const d = sahte({ cariData: { 'F A': liste, DIGER: [{ aciklama: 'x' }] } })
+  d.listeIslem = async (y, fn) => {
+    assert.ok(c.cariYoluUygun(y), `yol: ${y}`)
+    d.araya?.()
+    d.araya = null
+    fn(null)
+    const eski = await d.oku(y)
+    const s = fn(await d.oku(y))
+    if (s === undefined || s === null) return false
+    assert.ok(c.listeFarkiUygun(eski, s), 'liste farkı bir satırdan büyük')
+    d.veri.cariData['F A'] = kopya(s)
+    d.yazilan.push(y)
+    return true
+  }
+  return d
+}
+const eskiSatirlar = () => [
+  { tarih: '01.01.2026', aciklama: 'BMW X5', sasi: SASI, gumrukBedeli: 0, tseBedeli: 0, tur: 'alacak', isCikti: false, odendi: false },
+  { tarih: '01.01.2026', aciklama: 'devir', gumrukBedeli: 100, tur: 'alacak' },
+]
+const borc = { tur: 'borc', g: 500, t: 1200.5, aciklama: 'BMW X5', sasi: SASI }
+const tahsilat = { tur: 'tahsilat', g: 250, t: 0, aciklama: 'havale', sasi: '' }
+const ekle = (d, giris, ek = {}) => c.hareketEkle(d, { firma: 'F A', giris, v2Id: ek.v2Id ?? `v${no + 1}`, yineDe: !!ek.yineDe }, kim())
+const cariGunluk = (d) => Object.entries(d.veri.v2CariKayit ?? {})
+const kart = (d) => d.veri.cariData['F A']
+
+await sina('not yazılır, firma kopyası güncellenir, uzun not reddedilir', async () => {
+  const d = sahte(veri())
+  await m.degistir(d, ist({ not: 'iki satır\nnot' }, { not: 'kalır' }), kim())
+  assert.equal(d.veri.firm['F A'][1].not, 'iki satır\nnot')
+  await assert.rejects(m.degistir(d, ist({ not: 'x'.repeat(1001) }, { not: 'iki satır\nnot' }), kim()), /geçersiz/)
+})
+await sina('borç ve tahsilat başa eklenir, diğer satırlar ve kartlar aynı kalır', async () => {
+  const d = cariSahte(eskiSatirlar())
+  await ekle(d, borc)
+  await ekle(d, tahsilat)
+  assert.equal(kart(d).length, 4)
+  assert.deepEqual(kart(d).slice(2), eskiSatirlar())
+  assert.deepEqual([kart(d)[0].gumrukBedeli, kart(d)[0].isTahsilat, kart(d)[0].odendi, kart(d)[0].tur], [-250, true, false, 'borc'])
+  assert.deepEqual(c.bakiye(kart(d)), { g: 350, t: 1200.5 })
+  assert.equal(d.veri.cariData.DIGER.length, 1)
+  assert.equal(d.veri._meta.device, 'v2-web')
+  assert.ok(cariGunluk(d).every(([, k]) => k.durum === 'tamam'))
+})
+await sina('aynı onayın tekrarı ikinci satır yazmaz; benzer hareket onaysız yazılmaz', async () => {
+  const d = cariSahte(eskiSatirlar())
+  await ekle(d, borc, { v2Id: 'a' })
+  await ekle(d, borc, { v2Id: 'a' })
+  assert.equal(kart(d).length, 3)
+  await assert.rejects(ekle(d, borc, { v2Id: 'b' }), /benzer/)
+  await ekle(d, borc, { v2Id: 'b', yineDe: true })
+  assert.equal(kart(d).length, 4)
+  await ekle(d, tahsilat, { v2Id: 't' })
+  await assert.rejects(ekle(d, tahsilat, { v2Id: 'u' }), /benzer/)
+})
+await sina('araya portal satırı girerse korunur; araya benzeri girerse yazılmaz', async () => {
+  const d = cariSahte(eskiSatirlar())
+  d.araya = () => kart(d).unshift({ aciklama: 'portal', gumrukBedeli: 9 })
+  await ekle(d, borc)
+  assert.deepEqual(kart(d).map((h) => h.aciklama), ['BMW X5', 'portal', 'BMW X5', 'devir'])
+  const e = cariSahte(eskiSatirlar())
+  e.araya = () => kart(e).unshift({ sasi: SASI, gumrukBedeli: 500, aciklama: 'portal' })
+  await assert.rejects(ekle(e, borc), /benzer/)
+  assert.equal(kart(e).length, 3)
+  assert.equal(cariGunluk(e)[0][1].durum, 'iptal')
+})
+await sina('olmayan kart, bozuk yapı ve geçersiz tutar reddedilir', async () => {
+  const d = cariSahte(eskiSatirlar())
+  await assert.rejects(c.hareketEkle(d, { firma: 'YOK', giris: borc, v2Id: 'a', yineDe: false }, kim()), /bulunamadı/)
+  await assert.rejects(c.hareketEkle(d, { firma: 'A/B', giris: borc, v2Id: 'a', yineDe: false }, kim()), /yazılamıyor/)
+  for (const giris of [{ ...borc, g: -1 }, { ...borc, g: 0, t: 0 }, { ...borc, g: 1.001 }, { ...tahsilat, t: 5 }, { ...borc, aciklama: ' ' }]) {
+    await assert.rejects(ekle(d, giris))
+  }
+  d.veri.cariData['F A'] = { 0: eskiSatirlar()[0] }
+  await assert.rejects(ekle(d, borc), /bulunamadı/)
+  assert.deepEqual(d.yazilan, [])
+  assert.ok(!c.cariYoluUygun('cariData') && !c.cariYoluUygun('cariData/a/0') && !c.cariYoluUygun('decl/1'))
+  assert.ok(!c.listeFarkiUygun([{ a: 1 }], [{ a: 2 }, { v2Id: 'z' }]) && !c.listeFarkiUygun([{ a: 1 }, { a: 2 }], [{ a: 2 }]))
+})
+await sina('geri alma birebir; kapatılmış ya da değişmiş satır geri alınmaz; iki kez olmaz', async () => {
+  const d = cariSahte(eskiSatirlar())
+  await ekle(d, borc, { v2Id: 'a' })
+  const id = cariGunluk(d)[0][0]
+  kart(d)[0].odendi = true
+  await assert.rejects(c.hareketGeriAl(d, id, kim()), /kapatılmış/)
+  delete kart(d)[0].odendi
+  kart(d).unshift({ aciklama: 'portal' })
+  await c.hareketGeriAl(d, id, kim())
+  assert.deepEqual(kart(d), [{ aciklama: 'portal' }, ...eskiSatirlar()])
+  await assert.rejects(c.hareketGeriAl(d, id, kim()), /kartta yok/)
+  const durumlar = g.gunlukDurumlari(d.veri.v2CariKayit)
+  assert.deepEqual(Object.values(durumlar).sort(), ['geriAlindi', 'geriAlma'])
+  for (const [k, kayit] of cariGunluk(d)) assert.ok(!g.geriAlinabilir(kayit, durumlar[k]))
+})
+await sina('günlükte yazılmayan geri alma sayılmaz', async () => {
+  const durumlar = g.gunlukDurumlari({ a: { durum: 'tamam' }, b: { durum: 'iptal', geriAlinan: 'a' } })
+  assert.deepEqual(durumlar, { a: 'gecerli', b: 'yazilmadi' })
+})
+console.log(`Cari ve günlük kuralları: ${sayi} durum geçti.`)

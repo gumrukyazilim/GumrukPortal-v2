@@ -4,6 +4,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from 'firebase/auth'
 import { get, getDatabase, onValue, ref } from 'firebase/database'
+import type { CariKaydi } from '@/lib/cari-yaz'
 import type { DegisiklikKaydi, Etiket } from '@/lib/duzenle'
 import type { Arac, CariHareket, FirmaMeta, GelecekArac, KiymetKaydi } from '@/lib/tipler'
 
@@ -36,6 +37,7 @@ export interface EkListeler {
   /** v2'nin kendi düğümleri: ihtilaf işaretleri ve (yönetici için) değişiklik günlüğü. */
   etiketler: Record<string, Etiket> | null
   gunluk: Record<string, DegisiklikKaydi> | null
+  cariGunluk: Record<string, CariKaydi> | null
 }
 
 interface Profil {
@@ -69,7 +71,7 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
       let hata = false
       const ek: EkListeler = {
         kiymet: null, gelecek: null, gelecekSilinen: null, cari: null, firmaAdlari: null, firmaMeta: null,
-        etiketler: null, gunluk: null,
+        etiketler: null, gunluk: null, cariGunluk: null,
       }
       const dinle = (yol: string, al: (ham: unknown) => void) =>
         dinlemeler.push(onValue(
@@ -89,6 +91,7 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
       dinle('v2Etiket', (ham) => { ek.etiketler = (ham ?? {}) as Record<string, Etiket> })
       if (yonetici) {
         dinle('v2Kayit', (ham) => { ek.gunluk = (ham ?? {}) as Record<string, DegisiklikKaydi> })
+        dinle('v2CariKayit', (ham) => { ek.cariGunluk = (ham ?? {}) as Record<string, CariKaydi> })
         dinle('gelecekData', (ham) => { ek.gelecek = liste<GelecekArac>(ham) })
         dinle('gelecekSilinen', (ham) => { ek.gelecekSilinen = (ham ?? {}) as Record<string, unknown> })
         dinle('cariData', (ham) => {

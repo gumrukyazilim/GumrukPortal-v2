@@ -11,6 +11,9 @@ import type { Ton } from '@/lib/renk'
 import type { ListeSecimi } from '@/lib/sabitler'
 import type { CariHareket } from '@/lib/tipler'
 import { cn } from '@/lib/utils'
+import type { Duzenle } from '@/data/kaynak'
+import type { CariKaydi } from '@/lib/cari-yaz'
+import { CariHareketEkle, CariGeriAl, KayipHareketler } from './cari-islem'
 import { Satir } from './detay'
 import { ListeTablosu, type Sutun } from './liste-tablosu'
 import { OzetKartlari } from './ozet-kartlari'
@@ -62,7 +65,12 @@ const GORUNUMLER = [
   { id: 'tumu', ad: 'Tümü', kosul: () => true },
 ]
 
-function Hareketler({ satir, onArac }: { satir: CariSatiri; onArac: (s: AracSatiri) => void }) {
+function Hareketler({ satir, onArac, duzenle, gunluk }: {
+  satir: CariSatiri
+  onArac: (s: AracSatiri) => void
+  duzenle: Duzenle | null
+  gunluk: Record<string, CariKaydi> | null
+}) {
   const [gorunum, setGorunum] = useState(GORUNUMLER[0])
   const liste = satir.hareketler.filter(gorunum.kosul)
   return (
@@ -101,6 +109,7 @@ function Hareketler({ satir, onArac }: { satir: CariSatiri; onArac: (s: AracSati
               <div className="shrink-0 text-right text-sm">
                 {(!sifir(x.g) || sifir(x.t)) && <div><Para n={x.g} birim="€" /></div>}
                 {!sifir(x.t) && <div><Para n={x.t} birim="₺" /></div>}
+                {duzenle && <CariGeriAl h={x.h} duzenle={duzenle} gunluk={gunluk} />}
               </div>
             </li>
           )
@@ -118,9 +127,12 @@ interface Props {
   secim: ListeSecimi<CariFiltre>
   onSecim: (s: ListeSecimi<CariFiltre>) => void
   onArac: (s: AracSatiri) => void
+  /** Yalnızca yöneticide dolu. */
+  duzenle: Duzenle | null
+  gunluk: Record<string, CariKaydi> | null
 }
 
-export function CariKartlar({ cari, araclar, bugun, secim, onSecim, onArac }: Props) {
+export function CariKartlar({ cari, araclar, bugun, secim, onSecim, onArac, duzenle, gunluk }: Props) {
   const [seciliId, setSeciliId] = useState<string | null>(null)
   const [acik, setAcik] = useState(false)
   const tumu = useMemo(() => cariSatirlari(cari, araclar), [cari, araclar])
@@ -135,7 +147,7 @@ export function CariKartlar({ cari, araclar, bugun, secim, onSecim, onArac }: Pr
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <SayfaBasligi baslik="Cari Kartlar" alt={`${tarihYaz(bugun)} itibarıyla · salt okunur · artı bakiye firmanın borcu, eksi bakiye ön ödemesidir`} />
+      <SayfaBasligi baslik="Cari Kartlar" alt={`${tarihYaz(bugun)} itibarıyla · artı bakiye firmanın borcu, eksi bakiye ön ödemesidir`} />
       <OzetKartlari
         secili={secim.filtre}
         onSec={(filtre) => onSecim({ ...secim, filtre })}
@@ -184,7 +196,15 @@ export function CariKartlar({ cari, araclar, bugun, secim, onSecim, onArac }: Pr
                   <Satir ad="Kullanılmamış ön ödeme">{ikili(secili.avans)}</Satir>
                 </dl>
               </SheetHeader>
-              <div key={secili.id} className="min-h-0 flex-1 overflow-y-auto"><Hareketler satir={secili} onArac={onArac} /></div>
+              <div key={secili.id} className="min-h-0 flex-1 overflow-y-auto">
+                {duzenle && (
+                  <>
+                    <CariHareketEkle firma={secili.firma} liste={cari[secili.firma]} araclar={araclar} duzenle={duzenle} />
+                    <KayipHareketler firma={secili.firma} liste={cari[secili.firma]} gunluk={gunluk} />
+                  </>
+                )}
+                <Hareketler satir={secili} onArac={onArac} duzenle={duzenle} gunluk={gunluk} />
+              </div>
             </>
           )}
         </SheetContent>

@@ -1,0 +1,38 @@
+import { alanAdi, type DegisiklikKaydi } from './duzenle'
+
+export type GunlukDurumu = 'gecerli' | 'geriAlindi' | 'geriAlma' | 'yazilmadi' | 'yarim'
+
+export const DURUM_ADI: Record<GunlukDurumu, string> = {
+  gecerli: '', geriAlindi: 'Geri alındı', geriAlma: 'Geri alma', yazilmadi: 'Yazılmadı', yarim: 'Yarım kaldı',
+}
+
+type Kayit = Pick<DegisiklikKaydi, 'durum' | 'geriAlinan'>
+
+/** Hiçbir günlük satırı silinmez; geri alınanlar ve geri almalar buradan ayırt edilir. */
+export function gunlukDurumlari(kayitlar: Record<string, Kayit>): Record<string, GunlukDurumu> {
+  const yazildi = (k: Kayit) => k.durum === 'tamam' || k.durum === 'eksik'
+  const geriAlinan = new Set(Object.values(kayitlar).filter((k) => k.geriAlinan && yazildi(k)).map((k) => k.geriAlinan))
+  return Object.fromEntries(Object.entries(kayitlar).map(([id, k]) => [
+    id,
+    k.durum === 'iptal' ? 'yazilmadi'
+      : !yazildi(k) ? 'yarim'
+      : geriAlinan.has(id) ? 'geriAlindi'
+      : k.geriAlinan ? 'geriAlma'
+      : k.durum === 'eksik' ? 'yarim' : 'gecerli',
+  ]))
+}
+
+/** Geri alınabilir: yazılmış, henüz geri alınmamış ve kendisi bir geri alma olmayan kayıt. */
+export const geriAlinabilir = (k: Kayit, durum: GunlukDurumu) =>
+  !k.geriAlinan && (durum === 'gecerli' || (durum === 'yarim' && k.durum === 'eksik'))
+
+export const yaz = (v: unknown) =>
+  v === null || v === undefined || v === '' ? 'boş' : v === true ? 'tamam' : v === false ? 'eksik'
+    : String(v).length > 60 ? `${String(v).slice(0, 60)}…` : String(v)
+
+export const degisiklikYazisi = (k: DegisiklikKaydi) => k.degisen
+  .filter((x) => !x.yol.startsWith('evraklerManuel/'))
+  .map((x) => x.yol === 'ihtilaf'
+    ? `${alanAdi(x.yol)}: ${x.eski ? 'var' : 'yok'} → ${x.yeni ? 'var' : 'yok'}`
+    : `${alanAdi(x.yol)}: ${yaz(x.eski)} → ${yaz(x.yeni)}`)
+  .join(' · ')
