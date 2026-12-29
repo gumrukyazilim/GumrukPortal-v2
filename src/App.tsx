@@ -24,7 +24,7 @@ import { csvUret } from '@/lib/csv'
 import { hazirlikTablosu } from '@/lib/tse-hazirlik'
 import { KAYNAK_ETIKET, useAraclar, useBugun, useTarife } from '@/data/kaynak'
 import { alanAdi, sasiAnahtari, sonradanDegisen } from '@/lib/duzenle'
-import { filtreKosulu, satirYap, type AracSatiri, type Filtre } from '@/lib/arac'
+import { filtreKosulu, satirYap, VARSAYILAN_FILTRE, type AracSatiri, type Filtre } from '@/lib/arac'
 import { eslesir, tarihYaz } from '@/lib/bicim'
 import type { CariFiltre } from '@/lib/cari'
 import type { FirmaFiltre } from '@/lib/firma'
@@ -75,7 +75,7 @@ export default function App() {
   const [mobilMenu, setMobilMenu] = useState(false)
 
   const [firma, setFirma] = useState(TUM_FIRMALAR)
-  const [filtre, setFiltreHam] = useState<Filtre>('tumu')
+  const [filtre, setFiltreHam] = useState<Filtre>(VARSAYILAN_FILTRE)
   const [yalnizEksik, setYalnizEksik] = useState(false)
   // Tamamlanan araçta eksik evrak takibi olmadığından iki filtre birlikte boş sonuç verirdi.
   const setFiltre = useCallback((f: Filtre) => {

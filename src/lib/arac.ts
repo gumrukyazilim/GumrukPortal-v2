@@ -160,6 +160,9 @@ export const FILTRELER: { deger: Filtre; etiket: string; kosul: (s: AracSatiri) 
   { deger: 'kapali', etiket: 'Tamamlanan', kosul: (s) => !s.acik },
 ]
 
+/** Açılışta ve "Temizle" sonrasında gösterilen araçlar. */
+export const VARSAYILAN_FILTRE: Filtre = 'acik'
+
 export const filtreKosulu = (f: Filtre) => FILTRELER.find((x) => x.deger === f)!.kosul
 
 // --- Transferler: portaldaki bkTransferTekil ---

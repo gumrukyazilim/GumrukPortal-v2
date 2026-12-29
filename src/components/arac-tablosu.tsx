@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { KADEME_ARALIK } from '@/lib/ardiye'
-import { FILTRELER, type AracSatiri, type Filtre } from '@/lib/arac'
+import { FILTRELER, VARSAYILAN_FILTRE, type AracSatiri, type Filtre } from '@/lib/arac'
 import { csvAdresi } from '@/lib/csv'
 import { guvenliLink, paraYaz, sayiOku, tarihGoster, tarihOku } from '@/lib/bicim'
 import { KADEME_TON, kalanGunMetni, kalanGunTonu, kiymetSuresiMetni } from '@/lib/renk'
@@ -194,7 +194,9 @@ const VARSAYILAN_GIZLI: SutunGorunurlugu = Object.fromEntries(
 )
 
 const BASLANGIC = {
-  sorting: [{ id: 'gecen', desc: true }],
+  // En yeni gelen üstte; aynı günde kayıt sırası korunur (portal yeni kaydı başa ekler).
+  // Geliş tarihi boş veya okunamayan kayıtlar `sortUndefined: 'last'` ile en altta kalır.
+  sorting: [{ id: 'gelis', desc: true }],
   pagination: { pageIndex: 0, pageSize: 15 },
 }
 
@@ -241,7 +243,7 @@ export function AracTablosu({
     if (pageIndex >= sayfaSayisi) setPageIndex(sayfaSayisi - 1)
   }, [pageIndex, sayfaSayisi, setPageIndex])
 
-  const filtreli = arama !== '' || filtre !== 'tumu' || yalnizEksik
+  const filtreli = arama !== '' || filtre !== VARSAYILAN_FILTRE || yalnizEksik
   const ilk = satirlar.length ? pageIndex * pageSize + 1 : 0
   const son = Math.min(satirlar.length, (pageIndex + 1) * pageSize)
 
@@ -285,7 +287,7 @@ export function AracTablosu({
             size="sm"
             onClick={() => {
               onArama('')
-              onFiltre('tumu')
+              onFiltre(VARSAYILAN_FILTRE)
               onYalnizEksik(false)
             }}
           >
