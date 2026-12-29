@@ -43,9 +43,9 @@ export const MENU: { baslik: string; ogeler: MenuOgesi[] }[] = [
   {
     baslik: 'Eski Portal Kısayolları',
     ogeler: [
-      { id: 'dilekce', ad: 'Dilekçeler', ikon: FileText, dis: true },
-      { id: 'tse', ad: "TSE / 4'lü Paket", ikon: PackageCheck, dis: true },
-      { id: 'vergi', ad: 'Vergi Hesaplama', ikon: Calculator, dis: true },
+      { id: 'dilekce', ad: 'Dilekçeler', ikon: FileText, dis: true, yonetici: true },
+      { id: 'tse', ad: "TSE / 4'lü Paket", ikon: PackageCheck, dis: true, yonetici: true },
+      { id: 'vergi', ad: 'Vergi Hesaplama', ikon: Calculator, dis: true, yonetici: true },
     ],
   },
 ]

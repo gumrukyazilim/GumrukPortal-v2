@@ -17,6 +17,8 @@ import { Rozet } from '@/components/rozet'
 import { SayfaBasligi } from '@/components/sayfa-basligi'
 import { Button } from '@/components/ui/button'
 import { YanMenu, MobilMenu, useMenuDar } from '@/components/yan-menu'
+import { csvUret } from '@/lib/csv'
+import { hazirlikTablosu } from '@/lib/tse-hazirlik'
 import { KAYNAK_ETIKET, useAraclar, useBugun, useTarife } from '@/data/kaynak'
 import { alanAdi, sasiAnahtari, sonradanDegisen } from '@/lib/duzenle'
 import { filtreKosulu, satirYap, type AracSatiri, type Filtre } from '@/lib/arac'
@@ -108,6 +110,7 @@ export default function App() {
     })
   }, [satirlar, gunluk])
   const secili = satirlar.find((s) => s.id === seciliId) ?? null
+  const hazirliklar = (veri.tur === 'hazir' ? veri.hazirliklar : null) ?? {}
   const firmaKaydi = veri.tur === 'hazir' && secili ? veri.firmaMeta?.[secili.arac.firma ?? ''] : undefined
   const firmalar = useMemo(() => firmaListesi(satirlar.map((s) => s.arac.firma)), [satirlar])
   const firmaSatirlari = useMemo(
@@ -183,12 +186,14 @@ export default function App() {
                 <span className="sr-only sm:not-sr-only">Eski Sürüm</span> <ExternalLink />
               </a>
             </Button>
-            <Button asChild>
-              <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" title="Mevcut portalda açılır">
-                <FilePlus2 /> <span className="hidden sm:inline">Yeni Dilekçe</span>
-                <span className="sr-only sm:hidden">Yeni Dilekçe</span>
-              </a>
-            </Button>
+            {yonetici === true && (
+              <Button asChild>
+                <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" title="Mevcut portalda açılır">
+                  <FilePlus2 /> <span className="hidden sm:inline">Yeni Dilekçe</span>
+                  <span className="sr-only sm:hidden">Yeni Dilekçe</span>
+                </a>
+              </Button>
+            )}
           </div>
         </header>
 
@@ -260,6 +265,10 @@ export default function App() {
                 onYalnizEksik={setYalnizEksik}
                 eksikSayisi={eksikliler.length}
                 onSec={aracAc}
+                csv={duzenle ? (liste) => {
+                  const t = hazirlikTablosu(liste, satirlar, hazirliklar)
+                  return csvUret(t.basliklar, t.satirlar)
+                } : undefined}
               />
               <section className="rounded-xl border bg-card p-4">
                 <h2 className="text-sm font-medium">Aylık gelen araç</h2>
@@ -281,6 +290,8 @@ export default function App() {
         yonetici={yonetici === true}
         duzenle={duzenle}
         gunluk={veri.tur === 'hazir' ? veri.gunluk : null}
+        hazirliklar={hazirliklar}
+        satirlar={satirlar}
         tarifeler={tarifeler}
         tarifeYedek={yedek}
         bugun={bugun}

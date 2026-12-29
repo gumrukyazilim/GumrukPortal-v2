@@ -9,13 +9,14 @@ import {
   tableFeatures,
   useTable,
 } from '@tanstack/react-table'
-import { ChevronLeft, ChevronRight, FileWarning, FolderOpen, Search, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, FileWarning, FolderOpen, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { KADEME_ARALIK } from '@/lib/ardiye'
 import { FILTRELER, type AracSatiri, type Filtre } from '@/lib/arac'
+import { csvAdresi } from '@/lib/csv'
 import { guvenliLink, paraYaz, sayiOku, tarihGoster, tarihOku } from '@/lib/bicim'
 import { KADEME_TON, kalanGunMetni, kalanGunTonu, kiymetSuresiMetni } from '@/lib/renk'
 import { useSutunSecimi, type SutunGorunurlugu } from '@/lib/sutunlar'
@@ -207,10 +208,12 @@ interface Props {
   onYalnizEksik: (a: boolean) => void
   eksikSayisi: number
   onSec: (s: AracSatiri) => void
+  /** Yalnız yöneticide dolu: verilen araçların CSV metni. */
+  csv?: (satirlar: AracSatiri[]) => string
 }
 
 export function AracTablosu({
-  satirlar, arama, onArama, filtre, onFiltre, yalnizEksik, onYalnizEksik, eksikSayisi, onSec,
+  satirlar, arama, onArama, filtre, onFiltre, yalnizEksik, onYalnizEksik, eksikSayisi, onSec, csv,
 }: Props) {
   const [sutunSecimi, setSutunSecimi] = useSutunSecimi()
   const columnVisibility = useMemo(
@@ -287,6 +290,14 @@ export function AracTablosu({
             }}
           >
             <X /> Temizle
+          </Button>
+        )}
+        {csv && satirlar.length > 0 && (
+          <Button asChild variant="outline" size="sm">
+            {/* Metin yalnız tıklanınca üretilir. */}
+            <a href="#/gelen" download="tse-hazirlik.csv" onClick={(e) => { e.currentTarget.href = csvAdresi(csv(satirlar)) }}>
+              <Download /> CSV indir
+            </a>
           </Button>
         )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 xl:ml-auto">

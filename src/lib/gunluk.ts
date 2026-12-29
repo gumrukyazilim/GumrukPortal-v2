@@ -32,7 +32,7 @@ export const yaz = (v: unknown) =>
 
 export const degisiklikYazisi = (k: DegisiklikKaydi) => k.degisen
   .filter((x) => !x.yol.startsWith('evraklerManuel/'))
-  .map((x) => x.yol === 'ihtilaf'
+  .map((x) => x.yol === 'ihtilaf' || x.yol === 'tseHazirlik'
     ? `${alanAdi(x.yol)}: ${x.eski ? 'var' : 'yok'} → ${x.yeni ? 'var' : 'yok'}`
     : `${alanAdi(x.yol)}: ${yaz(x.eski)} → ${yaz(x.yeni)}`)
   .join(' · ')

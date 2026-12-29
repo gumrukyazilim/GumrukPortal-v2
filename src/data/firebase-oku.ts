@@ -6,6 +6,7 @@ import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from 'firebas
 import { get, getDatabase, onValue, ref } from 'firebase/database'
 import type { CariKaydi } from '@/lib/cari-yaz'
 import type { DegisiklikKaydi, Etiket } from '@/lib/duzenle'
+import type { Hazirlik } from '@/lib/tse-hazirlik'
 import type { Arac, CariHareket, FirmaMeta, GelecekArac, KiymetKaydi } from '@/lib/tipler'
 
 const app = initializeApp({
@@ -38,6 +39,8 @@ export interface EkListeler {
   etiketler: Record<string, Etiket> | null
   gunluk: Record<string, DegisiklikKaydi> | null
   cariGunluk: Record<string, CariKaydi> | null
+  /** Yalnız yöneticide: v2'deki TSE hazırlık onayları. */
+  hazirliklar: Record<string, Hazirlik> | null
 }
 
 interface Profil {
@@ -71,7 +74,7 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
       let hata = false
       const ek: EkListeler = {
         kiymet: null, gelecek: null, gelecekSilinen: null, cari: null, firmaAdlari: null, firmaMeta: null,
-        etiketler: null, gunluk: null, cariGunluk: null,
+        etiketler: null, gunluk: null, cariGunluk: null, hazirliklar: null,
       }
       const dinle = (yol: string, al: (ham: unknown) => void) =>
         dinlemeler.push(onValue(
@@ -92,6 +95,7 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
       if (yonetici) {
         dinle('v2Kayit', (ham) => { ek.gunluk = (ham ?? {}) as Record<string, DegisiklikKaydi> })
         dinle('v2CariKayit', (ham) => { ek.cariGunluk = (ham ?? {}) as Record<string, CariKaydi> })
+        dinle('v2TseHazirlik', (ham) => { ek.hazirliklar = (ham ?? {}) as Record<string, Hazirlik> })
         dinle('gelecekData', (ham) => { ek.gelecek = liste<GelecekArac>(ham) })
         dinle('gelecekSilinen', (ham) => { ek.gelecekSilinen = (ham ?? {}) as Record<string, unknown> })
         dinle('cariData', (ham) => {

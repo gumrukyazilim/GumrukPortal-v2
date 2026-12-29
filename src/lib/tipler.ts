@@ -90,6 +90,7 @@ export interface Arac {
   transferler?: Transfer[]
   tseSablon?: Record<string, string>
   tseBasvuruNo?: string
+  tseBasvuruGonderildi?: boolean
   tseBelgeNo?: string
   tseOnayTarihi?: string
   ulmRaporNo?: string

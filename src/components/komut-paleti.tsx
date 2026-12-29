@@ -43,8 +43,9 @@ export function KomutPaleti({ acik, onAcik, satirlar, firmalar, sayfalar, onArac
           id: `sayfa-${s.id}`, ad: `Git: ${s.ad}`, ipucu: '', ikon: s.ikon,
           is: () => { window.location.hash = sayfaAdresi(s.id) },
         })),
-        { id: 'dilekce', ad: 'Yeni Dilekçe', ipucu: 'Mevcut portalda açılır', ikon: FilePlus2,
-          is: () => { window.open(PORTAL_URL, '_blank', 'noopener') } },
+        // Dilekçe yalnız yöneticide; yönetici sayfaları görünmüyorsa izleyicidir.
+        ...(sayfalar.some((s) => s.id === 'gunluk') ? [{ id: 'dilekce', ad: 'Yeni Dilekçe', ipucu: 'Mevcut portalda açılır', ikon: FilePlus2,
+          is: () => { window.open(PORTAL_URL, '_blank', 'noopener') } }] : []),
         { id: 'tema', ad: 'Temayı değiştir', ipucu: '', ikon: SunMoon, is: onTema },
         ...FILTRELER.map((f) => ({
           id: `filtre-${f.deger}`, ad: `Göster: ${f.etiket}`, ipucu: '', ikon: ListFilter, is: () => onFiltre(f.deger),

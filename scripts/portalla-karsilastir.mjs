@@ -43,7 +43,7 @@ portal.window = portal
 vm.runInContext(kod, portal)
 
 const paket = await rolldown({
-  input: [...['arac', 'bicim', 'ardiye', 'kunye', 'cari', 'durum-mesaji', 'cari-yaz', 'dilekce', 'dilekce-sablonlari'].map((m) => yol(`../src/lib/${m}.ts`)), yol('../src/components/ardiye-sablonu.tsx')],
+  input: [...['arac', 'bicim', 'ardiye', 'kunye', 'cari', 'durum-mesaji', 'cari-yaz', 'tse-hazirlik', 'dilekce', 'dilekce-sablonlari'].map((m) => yol(`../src/lib/${m}.ts`)), yol('../src/components/ardiye-sablonu.tsx')],
   external: /^react/,
 })
 const { output } = await paket.generate({ format: 'esm' })
@@ -62,6 +62,7 @@ const cari = await yukle('cari')
 const mesaj = await yukle('durum-mesaji')
 const cariYaz = await yukle('cari-yaz')
 const dilekce = await yukle('dilekce')
+const tseHazirlik = await yukle('tse-hazirlik')
 const { SABLONLAR } = await yukle('dilekce-sablonlari')
 const { ArdiyeSablonu } = await yukle('ardiye-sablonu')
 
@@ -330,6 +331,32 @@ for (let i = 0; i < 5_000; i++) {
         esit(`ön doldurma ${anahtar}.${a.id}`, eski, v[a.id] ?? '', d)
       }
     }
+  }
+}
+
+// TSE hazırlık: GTİP ↔ yakıt kuralı denetim motoruyla; özet beyan ve şasi biçimi portalın VPS gövdesiyle aynı
+{
+  const motor = readFileSync(yol('../../denetim-motoru.js'), 'utf8')
+  const d = vm.createContext({})
+  const bas = motor.indexOf('function gtipAlt(')
+  vm.runInContext(motor.slice(bas, motor.indexOf('// ── Marka:', bas)), d)
+  const yakitlar = ['', 'Benzin', 'Dizel', 'Elektrikli', 'Hibrit', 'Dizel+Elektrikli', 'LPG', 'PETROL', 'diesel']
+  for (const a of ['21', '22', '23', '24', '31', '32', '33', '40', '50', '60', '70', '80', '90', '10']) {
+    for (const on of ['8703', '8704', '8711']) {
+      for (const yakit of yakitlar) {
+        const gtip = `${on}.${a}.19.00.11`
+        const eski = !!d.gtipYakitDenetle(gtip, yakit)?.celiski
+        esit('GTİP ↔ yakıt', eski, !!tseHazirlik.gtipYakitCeliskisi(gtip, yakit), { gtip, yakit })
+      }
+    }
+  }
+  const baglanti = readFileSync(yol('../../tse-baglanti.js'), 'utf8')
+  const vin = new RegExp(baglanti.match(/const VIN_RE = \/(.*?)\/;/)[1])
+  const ozet = new RegExp(baglanti.match(/if \(!\/(.*?)\/\.test\(ozet\)\)/)[1])
+  for (const x of ['', 'ab', '26ABC123', '26 ABC 123', 'X'.repeat(30), 'X'.repeat(31), '26-ABC-12345', 'şşşşşşşş', 'wdb12345678901234', 'WDB1234567890123O']) {
+    const k = Object.fromEntries(tseHazirlik.kontroller({ sasi: x, ozetBeyan: x }, 1).map((y) => [y.ad, y.durum === 'tamam']))
+    esit('şasi biçimi', vin.test(x.trim().toUpperCase()), k['Şasi'], x)
+    esit('özet beyan biçimi', ozet.test(x.trim().toUpperCase()), k['Özet beyan'], x)
   }
 }
 

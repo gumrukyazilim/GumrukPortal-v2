@@ -38,7 +38,7 @@ export function ornekAraclar(bugun: Date): Arac[] {
       // Gerçek kayıtlardaki gibi karışık biçim: kimi sayı, kimi "78.500" metni.
       fatura: i % 2 ? fatura : sayiTR(fatura),
       teslim: i % 6 === 0 ? 'EXW' : 'CIF',
-      ozetBeyan: i % 5 === 3 ? '' : `ORNEK-OB-${1000 + Math.floor(i / 3)}`,
+      ozetBeyan: i % 5 === 3 ? '' : `ORNEKOB${1000 + Math.floor(i / 3)}`,
       gonderici: 'ÖRNEK AUTOHAUS GMBH',
       gtip: wmi === 'WAU' ? '870380109000' : '870323199000',
       yakitTuru: wmi === 'WAU' ? 'Elektrikli' : 'Benzin',
@@ -46,7 +46,7 @@ export function ornekAraclar(bugun: Date): Arac[] {
       net: sayiTR(1_850 + (i % 9) * 35),
       motorNo: `ORNEKMTR${1000 + i}`,
       mensei: '004 — ALMANYA',
-      evrakLink: i % 7 === 6 ? '' : 'https://example.com/ornek-evrak-klasoru',
+      evrakLink: i % 7 === 6 ? '' : 'https://drive.google.com/drive/folders/ORNEK_KLASOR',
     }
   }
 
@@ -145,7 +145,7 @@ export function ornekGelecek(bugun: Date, araclar: Arac[]): GelecekArac[] {
       fatura: i === 3 ? 0 : fiyat, cikisUlke: 'Almanya', tahminiGelis: tarihYaz(gunEkle(bugun, gun)),
       gonderici: 'ÖRNEK AUTOHAUS GMBH', gtip: '870323199000', durum: i % 3 === 1 ? 'GÜMRÜKTE' : 'YOLDA',
       not: i % 2 ? '' : 'Örnek not: Tır planı netleşince tahmini tarih güncellenecek.', eklenmeTarihi: tarihYaz(gunEkle(bugun, -9 - i)),
-      kaynak: 'ornek', evrakLink: 'https://example.com/ornek-evrak-klasoru',
+      kaynak: 'ornek', evrakLink: 'https://drive.google.com/drive/folders/ORNEK_KLASOR',
       ...(i % 2 === 0 && { taslak: true, gondericiEori: 'DE0000000', tseSablon: { 'tse-motorGucu': '150', 'tse-yakitTuru': 'Benzin' } }),
     }
   })

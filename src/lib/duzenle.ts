@@ -56,7 +56,7 @@ export const sasiAnahtari = (s: unknown) => String(s ?? '').toUpperCase().replac
 
 /** Depoya yazılabilecek yerler. Listenin tamamı (decl, firm, kiymet) hiçbir zaman yazılmaz. */
 export const kayitYoluUygun = (yol: string) => /^(decl\/\d+|kiymet\/\d+|firm\/[^/.#$[\]]+\/\d+)$/.test(yol)
-export const yamaYoluUygun = (yol: string) => /^(_meta|v2Kayit\/[\w-]+(\/durum)?|v2CariKayit\/[\w-]+(\/durum)?|v2Etiket\/[A-Z0-9]+)$/.test(yol)
+export const yamaYoluUygun = (yol: string) => /^(_meta|v2Kayit\/[\w-]+(\/durum)?|v2CariKayit\/[\w-]+(\/durum)?|v2Etiket\/[A-Z0-9]+|v2TseHazirlik\/[A-Z0-9]+)$/.test(yol)
 
 function tarihUygun(v: Deger): boolean {
   if (v === '') return true
@@ -225,7 +225,7 @@ export function sonradanDegisen(kayit: unknown, gunluk: DegisiklikKaydi[]): stri
     }
     if (k.durum !== 'tamam' && k.durum !== 'eksik') continue
     for (const x of k.degisen) {
-      if (x.yol !== 'ihtilaf' && !x.yol.startsWith('evraklerManuel/') && !son.has(x.yol)) {
+      if (x.yol !== 'ihtilaf' && x.yol !== 'tseHazirlik' && !x.yol.startsWith('evraklerManuel/') && !son.has(x.yol)) {
         son.set(x.yol, { eski: sade(x.eski), yeni: sade(x.yeni) })
       }
     }
@@ -238,6 +238,7 @@ export function sonradanDegisen(kayit: unknown, gunluk: DegisiklikKaydi[]): stri
 export function alanAdi(yol: string): string {
   if (yol === 'ihtilaf') return 'İhtilaflı'
   if (yol === 'not') return 'Not'
+  if (yol === 'tseHazirlik') return 'TSE hazırlık onayı'
   return (TARIH_ALANLARI as Record<string, string>)[yol] ?? yol.replace('evrakler/', 'Evrak ')
 }
 

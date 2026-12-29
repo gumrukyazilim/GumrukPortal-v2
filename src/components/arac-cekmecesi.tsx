@@ -14,7 +14,8 @@ import { KADEME_TON, kalanGunMetni, kalanGunTonu, kiymetSuresiMetni } from '@/li
 import { PORTAL_URL } from '@/lib/sabitler'
 import type { Arac, Transfer } from '@/lib/tipler'
 import type { Duzenle } from '@/data/kaynak'
-import type { DegisiklikKaydi } from '@/lib/duzenle'
+import { sasiAnahtari, type DegisiklikKaydi } from '@/lib/duzenle'
+import { mukerrerIzleri, sasiSayisi, type Hazirlik } from '@/lib/tse-hazirlik'
 import { ArdiyeOzeti } from './ardiye-ozeti'
 import { DilekceSekmesi } from './dilekce-sekmesi'
 import { DuzenleSekmesi } from './duzenle-sekmesi'
@@ -23,6 +24,7 @@ import { EvrakGalerisi } from './evrak-galerisi'
 import { KopyalaDugmesi } from './kopyala-dugmesi'
 import { DurumRozeti, KademeCubugu, Rozet, TseRozeti } from './rozet'
 import { SasiNo } from './sasi-no'
+import { TseHazirlikBolumu } from './tse-hazirlik-bolumu'
 
 /** "No / tarih" çiftini tek satırda gösterir; ikisi de boşsa '' döner. */
 const noTarih = (no: unknown, tarih?: unknown) =>
@@ -314,10 +316,11 @@ function DurumPaylas({ satir }: { satir: AracSatiri }) {
 const KISAYOLLAR = ['TSE Başvuru', "4'lü Paket", 'Dilekçe']
 
 /** Portal adresten araç açamadığı için şasi no panoya alınır; portalda aramaya yapıştırılır. */
-function PortalKisayollari({ sasi }: { sasi?: string }) {
+function PortalKisayollari({ sasi, izVar }: { sasi?: string; izVar: boolean }) {
   const [sonuc, kopyala] = useKopyala()
   return (
     <div className="border-t px-5 py-3">
+      {izVar && <p className="mb-2 text-xs text-red-700 dark:text-red-300">Bu araçta TSE başvuru izi var; portalda yeniden başvurmayın.</p>}
       <div className="grid grid-cols-3 gap-2">
         {KISAYOLLAR.map((ad) => (
           <Button key={ad} asChild variant="outline" size="sm">
@@ -348,6 +351,8 @@ interface Props {
   /** Yalnızca yöneticide dolu. */
   duzenle: Duzenle | null
   gunluk: Record<string, DegisiklikKaydi> | null
+  hazirliklar: Record<string, Hazirlik> | null
+  satirlar: AracSatiri[]
   tarifeler: Tarifeler
   tarifeYedek: boolean
   bugun: Date
@@ -355,7 +360,7 @@ interface Props {
   onKapat: () => void
 }
 
-export function AracCekmecesi({ satir, acik, yonetici, duzenle, gunluk, tarifeler, tarifeYedek, bugun, vergiNo, onKapat }: Props) {
+export function AracCekmecesi({ satir, acik, yonetici, duzenle, gunluk, hazirliklar, satirlar, tarifeler, tarifeYedek, bugun, vergiNo, onKapat }: Props) {
   // Seçili sekme araçlar arasında gezerken korunur.
   const [sekme, setSekme] = useState(SEKMELER[0].id)
   const d = satir?.arac
@@ -369,12 +374,12 @@ export function AracCekmecesi({ satir, acik, yonetici, duzenle, gunluk, tarifele
                 {[d.marka, d.model].filter(Boolean).join(' ') || 'Araç'} {d.yil ? `(${d.yil})` : ''}
               </SheetTitle>
               <SheetDescription>{d.firma || 'Firma yok'}</SheetDescription>
-              <SasiNo key={satir.id} sasi={d.sasi} className="text-sm" />
+              <SasiNo key={`sasi-${satir.id}`} sasi={d.sasi} className="text-sm" />
               <div className="mt-2 flex flex-wrap gap-2">
                 <DurumRozeti satir={satir} />
                 {satir.yaklasanTescil && <Rozet ton="turuncu">Tescil sınırı yaklaşıyor</Rozet>}
               </div>
-              {yonetici && <DurumPaylas key={satir.id} satir={satir} />}
+              {yonetici && <DurumPaylas key={`paylas-${satir.id}`} satir={satir} />}
             </SheetHeader>
             <div className="border-b px-5 pb-3">
               <TabsList className="w-full">
@@ -391,6 +396,10 @@ export function AracCekmecesi({ satir, acik, yonetici, duzenle, gunluk, tarifele
               // Araç değişince sekme baştan kaydırılsın.
               <TabsContent key={`${satir.id}-${id}`} value={id} className="min-h-0 overflow-y-auto">
                 <Icerik satir={satir} tarifeler={tarifeler} tarifeYedek={tarifeYedek} bugun={bugun} vergiNo={vergiNo} />
+                {id === 'evrak' && duzenle && (
+                  <TseHazirlikBolumu satir={satir} duzenle={duzenle} hazirlik={hazirliklar?.[sasiAnahtari(d.sasi)]}
+                    ayniSasi={sasiSayisi(satirlar, d.sasi)} />
+                )}
               </TabsContent>
             ))}
             {duzenle && (
@@ -403,7 +412,7 @@ export function AracCekmecesi({ satir, acik, yonetici, duzenle, gunluk, tarifele
                 <DilekceSekmesi satir={satir} vergiNo={vergiNo} bugun={bugun} />
               </TabsContent>
             )}
-            {yonetici && <PortalKisayollari sasi={d.sasi} />}
+            {yonetici && <PortalKisayollari sasi={d.sasi} izVar={mukerrerIzleri(d).length > 0} />}
           </Tabs>
         )}
       </SheetContent>
