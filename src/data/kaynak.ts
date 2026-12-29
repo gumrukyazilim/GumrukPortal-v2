@@ -71,7 +71,8 @@ export function useAraclar(bugun: Date): { veri: VeriDurumu; duzenle: Duzenle | 
   }, [])
 
   const [depoVerisi] = useState(() => ({
-    decl: structuredClone(ornek.araclar), firm: {}, kiymet: structuredClone(ornek.kiymet), v2Etiket: {}, v2Kayit: {},
+    decl: structuredClone(ornek.araclar), gelecekData: structuredClone(ornek.gelecek ?? []),
+    firm: Object.fromEntries((ornek.firmaAdlari ?? []).map((f) => [f, [{ sasi: 'WBATEST1999999002', marka: 'BMW', model: '320I', evrak: 'Açık' }]])), kiymet: structuredClone(ornek.kiymet), v2Etiket: {}, v2Kayit: {},
     cariData: structuredClone(ornek.cari ?? {}), v2CariKayit: {}, v2TseHazirlik: {},
   }))
   const yonetici = FIREBASE ? durum.tur === 'hazir' && durum.yonetici : ornek.yonetici

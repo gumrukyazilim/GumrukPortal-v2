@@ -233,6 +233,7 @@ export default function App() {
             <FirmaArsivi
               adlar={veri.firmaAdlari} meta={veri.firmaMeta} gelecek={veri.gelecek} silinen={veri.gelecekSilinen}
               araclar={satirlar} bugun={bugun} secim={firmaSecim} onSecim={setFirmaSecim} onArac={aracAc}
+              duzenle={veri.yonetici ? duzenle : null}
             />
           ) : <Yukleniyor ne="Firmalar" />)}
           {veri.tur === 'hazir' && sayfa.id === 'gunluk' && duzenle && (veri.gunluk && veri.cariGunluk ? (

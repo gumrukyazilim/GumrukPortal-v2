@@ -46,6 +46,8 @@ export interface DegisiklikKaydi {
   degisen: { yol: string; eski?: Deger; yeni?: Deger }[]
   kopyalar?: Kopya[]
   geriAlinan?: string
+  /** Yalnız firma arşivindeki kayıtta yapılan değişiklik. */
+  arsiv?: { firma: string }
   /** Kıymet listesi temizliği: geri almak için satırların tam hali. */
   kiymet?: {
     sil?: { satir: Record<string, unknown>; sira: number }
@@ -225,7 +227,7 @@ export function sonradanDegisen(kayit: unknown, gunluk: DegisiklikKaydi[]): stri
   const sade = (v: Deger | undefined) => (v === '' || v === undefined ? null : v)
   const son = new Map<string, { eski: Deger; yeni: Deger }>()
   for (const k of [...gunluk].sort((a, b) => b.t - a.t)) {
-    if (k.kiymet) continue
+    if (k.kiymet || k.arsiv) continue
     if (k.geriAlinan) {
       // v2'den geri alma bilinçlidir: o alanlarda daha eski kayıtlara bakılmaz.
       for (const x of k.degisen) if (!son.has(x.yol)) son.set(x.yol, { eski: null, yeni: null })
@@ -246,6 +248,7 @@ export function sonradanDegisen(kayit: unknown, gunluk: DegisiklikKaydi[]): stri
 export function alanAdi(yol: string): string {
   if (yol === 'ihtilaf') return 'İhtilaflı'
   if (yol === 'not') return 'Not'
+  if (yol === 'evrak') return 'Evrak durumu'
   if (yol === 'tseHazirlik') return 'TSE hazırlık onayı'
   return (TARIH_ALANLARI as Record<string, string>)[yol] ?? yol.replace('evrakler/', 'Evrak ')
 }

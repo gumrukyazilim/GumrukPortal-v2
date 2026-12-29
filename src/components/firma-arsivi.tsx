@@ -7,7 +7,9 @@ import { firmaKosulu, firmaSatirlari, type FirmaFiltre, type FirmaSatiri } from 
 import { gelecekSatirlari } from '@/lib/gelecek'
 import type { ListeSecimi } from '@/lib/sabitler'
 import type { FirmaMeta, GelecekArac } from '@/lib/tipler'
+import type { Duzenle } from '@/data/kaynak'
 import { AracListesi } from './arac-listesi'
+import { ArsivDenetimi } from './arsiv-denetimi'
 import { Bolum, Satir } from './detay'
 import { ListeTablosu, type Sutun } from './liste-tablosu'
 import { OzetKartlari } from './ozet-kartlari'
@@ -44,9 +46,11 @@ interface Props {
   secim: ListeSecimi<FirmaFiltre>
   onSecim: (s: ListeSecimi<FirmaFiltre>) => void
   onArac: (s: AracSatiri) => void
+  /** Yalnız yöneticide dolu. */
+  duzenle: Duzenle | null
 }
 
-export function FirmaArsivi({ adlar, meta, gelecek, silinen, araclar, bugun, secim, onSecim, onArac }: Props) {
+export function FirmaArsivi({ adlar, meta, gelecek, silinen, araclar, bugun, secim, onSecim, onArac, duzenle }: Props) {
   const [seciliId, setSeciliId] = useState<string | null>(null)
   const [acik, setAcik] = useState(false)
   const tumu = useMemo(
@@ -106,6 +110,7 @@ export function FirmaArsivi({ adlar, meta, gelecek, silinen, araclar, bugun, sec
                     <Satir ad="Gelecek araç">{String(secili.gelecek)}</Satir>
                   </dl>
                 </Bolum>
+                {duzenle && <ArsivDenetimi firma={secili.ad} duzenle={duzenle} />}
                 <h3 className="border-t px-5 pt-4 pb-1 text-xs font-medium text-muted-foreground">Gelen araçlar ({secili.araclar.length})</h3>
                 {secili.araclar.length
                   ? <AracListesi araclar={secili.araclar} onArac={onArac} className="[&>li]:px-5" />
