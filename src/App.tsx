@@ -3,6 +3,7 @@ import { ExternalLink, FilePlus2, Menu, Moon, Search, Sun } from 'lucide-react'
 import { Analiz } from '@/components/analiz'
 import { AracCekmecesi } from '@/components/arac-cekmecesi'
 import { AracTablosu } from '@/components/arac-tablosu'
+import { Dilekceler } from '@/components/dilekceler'
 import { CariKartlar } from '@/components/cari-kartlar'
 import { FirmaArsivi } from '@/components/firma-arsivi'
 import { FirmaSecimi } from '@/components/firma-secimi'
@@ -16,6 +17,7 @@ import { KpiKartlari } from '@/components/kpi-kartlari'
 import { OzetBeyan } from '@/components/ozet-beyan'
 import { Rozet } from '@/components/rozet'
 import { SayfaBasligi } from '@/components/sayfa-basligi'
+import { TsePaket } from '@/components/tse-paket'
 import { Button } from '@/components/ui/button'
 import { YanMenu, MobilMenu, useMenuDar } from '@/components/yan-menu'
 import { csvUret } from '@/lib/csv'
@@ -89,6 +91,8 @@ export default function App() {
   const [paletAcik, setPaletAcik] = useState(false)
   const [seciliId, setSeciliId] = useState<string | null>(null)
   const [cekmeceAcik, setCekmeceAcik] = useState(false)
+  // Seçili kart sekmesi araçlar arasında gezerken korunur.
+  const [sekme, setSekme] = useState('genel')
 
   const araclar = veri.tur === 'hazir' ? veri.araclar : null
   const etiketler = veri.tur === 'hazir' ? veri.etiketler : null
@@ -140,6 +144,11 @@ export default function App() {
     setCekmeceAcik(true)
   }, [])
 
+  const tseAc = useCallback((s: AracSatiri) => {
+    setSekme('evrak')
+    aracAc(s)
+  }, [aracAc])
+
   // Paletten seçilen firma ve filtre araç tablosunu süzer; başka ekrandaysa önce oraya dönülür.
   const paletFirma = useCallback((f: string) => {
     window.location.hash = sayfaAdresi('gelen')
@@ -189,7 +198,7 @@ export default function App() {
             </Button>
             {yonetici === true && (
               <Button asChild>
-                <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" title="Mevcut portalda açılır">
+                <a href={sayfaAdresi('dilekce')}>
                   <FilePlus2 /> <span className="hidden sm:inline">Yeni Dilekçe</span>
                   <span className="sr-only sm:hidden">Yeni Dilekçe</span>
                 </a>
@@ -225,6 +234,12 @@ export default function App() {
           ) : <Yukleniyor ne="Gelecek araçlar" />)}
           {veri.tur === 'hazir' && sayfa.id === 'ozet-beyan' && (
             <OzetBeyan araclar={satirlar} bugun={bugun} secim={ozetSecim} onSecim={setOzetSecim} onArac={aracAc} />
+          )}
+          {veri.tur === 'hazir' && sayfa.id === 'dilekce' && veri.yonetici && (
+            <Dilekceler araclar={satirlar} firmaMeta={veri.firmaMeta} bugun={bugun} />
+          )}
+          {veri.tur === 'hazir' && sayfa.id === 'tse' && veri.yonetici && (
+            <TsePaket araclar={satirlar} hazirliklar={hazirliklar} onArac={tseAc} />
           )}
           {veri.tur === 'hazir' && sayfa.id === 'cari' && (veri.cari ? (
             <CariKartlar cari={veri.cari} araclar={satirlar} meta={veri.firmaMeta} bugun={bugun} secim={cariSecim} onSecim={setCariSecim} onArac={aracAc} duzenle={duzenle} gunluk={veri.cariGunluk} />
@@ -292,6 +307,8 @@ export default function App() {
       <AracCekmecesi
         satir={secili}
         acik={cekmeceAcik}
+        sekme={sekme}
+        onSekme={setSekme}
         yonetici={yonetici === true}
         duzenle={duzenle}
         gunluk={veri.tur === 'hazir' ? veri.gunluk : null}

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Check, ExternalLink, FolderOpen, MessageCircle, Minus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
@@ -8,10 +7,8 @@ import { evrakDurumlari, transferleriBul, type AracSatiri } from '@/lib/arac'
 import { guvenliLink, kiymetGoster, paraYaz, sasiTemizle, sayiOku, tarihGoster } from '@/lib/bicim'
 import { durumMesaji, whatsappAdresi } from '@/lib/durum-mesaji'
 import { evrakDosyalari } from '@/lib/evrak-dosyalari'
-import { useKopyala } from '@/lib/kopyala'
 import { girisGumrugu, menseUlke, yakitTipi } from '@/lib/kunye'
 import { KADEME_TON, kalanGunMetni, kalanGunTonu, kiymetSuresiMetni } from '@/lib/renk'
-import { PORTAL_URL } from '@/lib/sabitler'
 import type { Arac, Transfer } from '@/lib/tipler'
 import type { Duzenle } from '@/data/kaynak'
 import { sasiAnahtari, type DegisiklikKaydi } from '@/lib/duzenle'
@@ -23,6 +20,7 @@ import { DuzenleSekmesi } from './duzenle-sekmesi'
 import { Bolum, Satir } from './detay'
 import { EvrakGalerisi } from './evrak-galerisi'
 import { KopyalaDugmesi } from './kopyala-dugmesi'
+import { PortalBaglantisi } from './portal-baglantisi'
 import { DurumRozeti, KademeCubugu, Rozet, TseRozeti } from './rozet'
 import { SasiNo } from './sasi-no'
 import { TseHazirlikBolumu } from './tse-hazirlik-bolumu'
@@ -314,26 +312,20 @@ function DurumPaylas({ satir }: { satir: AracSatiri }) {
   )
 }
 
-const KISAYOLLAR = ['TSE Başvuru', "4'lü Paket", 'Dilekçe']
-
-/** Portal adresten araç açamadığı için şasi no panoya alınır; portalda aramaya yapıştırılır. */
-function PortalKisayollari({ sasi, izVar }: { sasi?: string; izVar: boolean }) {
-  const [sonuc, kopyala] = useKopyala()
+/** Kartın içindeki karşılığını açar. Başvuru ve evrak üretimi mevcut portaldadır. */
+function Kisayollar({ sasi, izVar, onGit }: { sasi?: string; izVar: boolean; onGit: (sekme: string, bolum?: string) => void }) {
   return (
     <div className="border-t px-5 py-3">
       {izVar && <p className="mb-2 text-xs text-red-700 dark:text-red-300">Bu araçta TSE başvuru izi var; portalda yeniden başvurmayın.</p>}
       <div className="grid grid-cols-3 gap-2">
-        {KISAYOLLAR.map((ad) => (
-          <Button key={ad} asChild variant="outline" size="sm">
-            <a href={PORTAL_URL} target="_blank" rel="noopener noreferrer" onClick={() => { if (sasi) void kopyala(sasiTemizle(sasi)) }}>
-              {ad} <ExternalLink />
-            </a>
-          </Button>
-        ))}
+        <Button type="button" variant="outline" size="sm" onClick={() => onGit('evrak', 'tse-hazirlik')}>TSE Başvuru</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => onGit('evrak', 'paket-listesi')}>4'lü Paket</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => onGit('dilekce')}>Dilekçe</Button>
       </div>
-      <p className="mt-2 text-xs text-muted-foreground" role="status">
-        {sonuc === 'tamam' ? 'Şasi no kopyalandı.' : sonuc === 'hata' ? 'Şasi no kopyalanamadı.' : 'Mevcut portal açılır, şasi no panoya kopyalanır.'}
-      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {sasi && <KopyalaDugmesi metin={sasiTemizle(sasi)} ad="Şasiyi kopyala" />}
+        <PortalBaglantisi sasi={sasi} />
+      </div>
     </div>
   )
 }
@@ -347,6 +339,8 @@ const SEKMELER = [
 interface Props {
   satir: AracSatiri | null
   acik: boolean
+  sekme: string
+  onSekme: (s: string) => void
   /** WhatsApp ve portal işlemleri mevcut portalda da yalnızca yöneticiye açıktır. */
   yonetici: boolean
   /** Yalnızca yöneticide dolu. */
@@ -361,15 +355,18 @@ interface Props {
   onKapat: () => void
 }
 
-export function AracCekmecesi({ satir, acik, yonetici, duzenle, gunluk, hazirliklar, satirlar, tarifeler, tarifeYedek, bugun, vergiNo, onKapat }: Props) {
-  // Seçili sekme araçlar arasında gezerken korunur.
-  const [sekme, setSekme] = useState(SEKMELER[0].id)
+export function AracCekmecesi({ satir, acik, sekme, onSekme, yonetici, duzenle, gunluk, hazirliklar, satirlar, tarifeler, tarifeYedek, bugun, vergiNo, onKapat }: Props) {
+  const git = (hedef: string, bolum?: string) => {
+    onSekme(hedef)
+    // Sekme içeriği çizildikten sonra kaydırılır.
+    if (bolum) setTimeout(() => document.getElementById(bolum)?.scrollIntoView({ block: 'start' }), 50)
+  }
   const d = satir?.arac
   return (
     <Sheet open={acik} onOpenChange={(a) => !a && onKapat()}>
       <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
         {satir && d && (
-          <Tabs value={sekme} onValueChange={setSekme} className="min-h-0 flex-1 gap-0">
+          <Tabs value={sekme} onValueChange={onSekme} className="min-h-0 flex-1 gap-0">
             <SheetHeader className="gap-1 p-5 pr-12 pb-4">
               <SheetTitle className="text-lg">
                 {[d.marka, d.model].filter(Boolean).join(' ') || 'Araç'} {d.yil ? `(${d.yil})` : ''}
@@ -414,7 +411,7 @@ export function AracCekmecesi({ satir, acik, yonetici, duzenle, gunluk, hazirlik
                 <DilekceSekmesi satir={satir} vergiNo={vergiNo} bugun={bugun} />
               </TabsContent>
             )}
-            {yonetici && <PortalKisayollari sasi={d.sasi} izVar={mukerrerIzleri(d).length > 0} />}
+            {duzenle && <Kisayollar sasi={d.sasi} izVar={mukerrerIzleri(d).length > 0} onGit={git} />}
           </Tabs>
         )}
       </SheetContent>

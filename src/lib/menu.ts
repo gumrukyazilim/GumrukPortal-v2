@@ -3,7 +3,7 @@ import {
   Building2, Calculator, Car, ChartColumn, FileSearch, FileText, History, Layers, PackageCheck, Ship, Wallet, type LucideIcon,
 } from 'lucide-react'
 
-export type SayfaId = 'gelen' | 'kiymet' | 'gelecek' | 'ozet-beyan' | 'cari' | 'firma' | 'analiz' | 'gunluk'
+export type SayfaId = 'gelen' | 'kiymet' | 'gelecek' | 'ozet-beyan' | 'dilekce' | 'tse' | 'cari' | 'firma' | 'analiz' | 'gunluk'
 
 interface Ortak {
   ad: string
@@ -29,6 +29,8 @@ export const MENU: { baslik: string; ogeler: MenuOgesi[] }[] = [
       { id: 'kiymet', ad: 'Kıymet Listesi', ikon: FileSearch },
       { id: 'gelecek', ad: 'Gelecek Araçlar', ikon: Ship, yonetici: true },
       { id: 'ozet-beyan', ad: 'Özet Beyan Gruplama', ikon: Layers },
+      { id: 'dilekce', ad: 'Dilekçeler', ikon: FileText, yonetici: true },
+      { id: 'tse', ad: "TSE / 4'lü Paket", ikon: PackageCheck, yonetici: true },
     ],
   },
   {
@@ -43,8 +45,6 @@ export const MENU: { baslik: string; ogeler: MenuOgesi[] }[] = [
   {
     baslik: 'Eski Portal Kısayolları',
     ogeler: [
-      { id: 'dilekce', ad: 'Dilekçeler', ikon: FileText, dis: true, yonetici: true },
-      { id: 'tse', ad: "TSE / 4'lü Paket", ikon: PackageCheck, dis: true, yonetici: true },
       { id: 'vergi', ad: 'Vergi Hesaplama', ikon: Calculator, dis: true, yonetici: true },
     ],
   },

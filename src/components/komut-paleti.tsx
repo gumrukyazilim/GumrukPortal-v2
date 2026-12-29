@@ -6,7 +6,7 @@ import {
 import { FILTRELER, type AracSatiri, type Filtre } from '@/lib/arac'
 import { eslesir } from '@/lib/bicim'
 import { sayfaAdresi, type Sayfa } from '@/lib/menu'
-import { aracAramaMetni, PORTAL_URL } from '@/lib/sabitler'
+import { aracAramaMetni } from '@/lib/sabitler'
 
 interface Props {
   acik: boolean
@@ -44,8 +44,8 @@ export function KomutPaleti({ acik, onAcik, satirlar, firmalar, sayfalar, onArac
           is: () => { window.location.hash = sayfaAdresi(s.id) },
         })),
         // Dilekçe yalnız yöneticide; yönetici sayfaları görünmüyorsa izleyicidir.
-        ...(sayfalar.some((s) => s.id === 'gunluk') ? [{ id: 'dilekce', ad: 'Yeni Dilekçe', ipucu: 'Mevcut portalda açılır', ikon: FilePlus2,
-          is: () => { window.open(PORTAL_URL, '_blank', 'noopener') } }] : []),
+        ...(sayfalar.some((s) => s.id === 'gunluk') ? [{ id: 'dilekce', ad: 'Yeni Dilekçe', ipucu: '', ikon: FilePlus2,
+          is: () => { window.location.hash = sayfaAdresi('dilekce') } }] : []),
         { id: 'tema', ad: 'Temayı değiştir', ipucu: '', ikon: SunMoon, is: onTema },
         ...FILTRELER.map((f) => ({
           id: `filtre-${f.deger}`, ad: `Göster: ${f.etiket}`, ipucu: '', ikon: ListFilter, is: () => onFiltre(f.deger),

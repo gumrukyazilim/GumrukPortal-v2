@@ -53,6 +53,7 @@ export function TseHazirlikBolumu({ satir, duzenle, hazirlik, ayniSasi }: {
 
   return (
     <>
+      <div id="tse-hazirlik" />
       <Bolum baslik="TSE başvuru hazırlığı">
         {izler.length > 0 && (
           <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-red-900 dark:bg-red-950 dark:text-red-200">
@@ -111,6 +112,7 @@ export function TseHazirlikBolumu({ satir, duzenle, hazirlik, ayniSasi }: {
         </p>
       </Bolum>
 
+      <div id="paket-listesi" />
       <Bolum baslik="4'lü paket kontrol listesi">
         <ul className="grid gap-1">
           {paketListesi(d).map((p) => (
