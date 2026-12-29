@@ -16,6 +16,7 @@ import type { CariKaydi } from '@/lib/cari-yaz'
 import { CariHareketEkle, CariGeriAl, KayipHareketler } from './cari-islem'
 import { Satir } from './detay'
 import { ListeTablosu, type Sutun } from './liste-tablosu'
+import { OdemesizCikisRaporu } from './odemesiz-cikis-raporu'
 import { OzetKartlari } from './ozet-kartlari'
 import { Rozet } from './rozet'
 import { SasiNo } from './sasi-no'
@@ -148,7 +149,9 @@ export function CariKartlar({ cari, araclar, meta, bugun, secim, onSecim, onArac
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <SayfaBasligi baslik="Cari Kartlar" alt={`${tarihYaz(bugun)} itibarıyla · artı bakiye firmanın borcu, eksi bakiye ön ödemesidir`} />
+      <SayfaBasligi baslik="Cari Kartlar" alt={`${tarihYaz(bugun)} itibarıyla · artı bakiye firmanın borcu, eksi bakiye ön ödemesidir`}>
+        <OdemesizCikisRaporu cari={cari} araclar={araclar} bugun={bugun} />
+      </SayfaBasligi>
       <OzetKartlari
         secili={secim.filtre}
         onSec={(filtre) => onSecim({ ...secim, filtre })}
