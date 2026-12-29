@@ -199,6 +199,11 @@ export function CariKartlar({ cari, araclar, meta, bugun, secim, onSecim, onArac
                   <Satir ad={`Açık araç borcu (${secili.borcluArac})`}>{ikili(secili.borc)}</Satir>
                   <Satir ad="Kullanılmamış ön ödeme">{ikili(secili.avans)}</Satir>
                 </dl>
+                {secili.cikanSayisi > 0 && (
+                  <div className="mt-2">
+                    <OdemesizCikisRaporu key={secili.id} cari={cari} araclar={araclar} bugun={bugun} ilkFirma={secili.firma} />
+                  </div>
+                )}
               </SheetHeader>
               <div key={secili.id} className="min-h-0 flex-1 overflow-y-auto">
                 {duzenle && (

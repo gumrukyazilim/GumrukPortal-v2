@@ -72,20 +72,32 @@ function Sayfa({ rapor, firma, bugun, ref, olcek }: {
   )
 }
 
-function Onizleme({ cari, araclar, bugun }: { cari: Record<string, CariHareket[]>; araclar: AracSatiri[]; bugun: Date }) {
-  const [firma, setFirma] = useState('')
-  const [olcek, setOlcek] = useState<number | null>(null)
+interface Props {
+  cari: Record<string, CariHareket[]>
+  araclar: AracSatiri[]
+  bugun: Date
+  /** Verilirse rapor bu firmaya süzülü açılır. */
+  ilkFirma?: string
+}
+
+function Onizleme({ cari, araclar, bugun, ilkFirma = '' }: Props) {
+  const [firma, setFirma] = useState(ilkFirma)
+  // `n` her tıklamada artar: tarayıcı `afterprint` göndermese de yazdırma yeniden açılır.
+  const [baski, setBaski] = useState<{ olcek: number; n: number } | null>(null)
   const sayfa = useRef<HTMLDivElement>(null)
   const rapor = odemesizCikisRaporu(cari, araclar, firma)
 
   // İçerik A4'ten uzunsa çıktı küçültülür; her zaman tek sayfa.
-  const yazdir = () => setOlcek(Math.min(1, BOY_PX / (sayfa.current?.offsetHeight || BOY_PX)))
+  const yazdir = () => {
+    const olcek = Math.min(1, BOY_PX / (sayfa.current?.offsetHeight || BOY_PX))
+    setBaski((o) => ({ olcek, n: (o?.n ?? 0) + 1 }))
+  }
   const [kucuk, setKucuk] = useState(false)
   useEffect(() => setKucuk((sayfa.current?.offsetHeight ?? 0) * 0.6 > BOY_PX), [firma, cari])
 
   useLayoutEffect(() => {
-    if (olcek === null) return
-    const bitti = () => setOlcek(null)
+    if (!baski) return
+    const bitti = () => setBaski(null)
     const baslik = document.title
     document.title = 'ODEMESIZ_CIKIS_RAPORU'
     window.addEventListener('afterprint', bitti)
@@ -94,7 +106,7 @@ function Onizleme({ cari, araclar, bugun }: { cari: Record<string, CariHareket[]
       window.removeEventListener('afterprint', bitti)
       document.title = baslik
     }
-  }, [olcek])
+  }, [baski])
 
   return (
     <>
@@ -116,10 +128,10 @@ function Onizleme({ cari, araclar, bugun }: { cari: Record<string, CariHareket[]
       <div className="min-h-0 overflow-auto rounded-lg border bg-white p-3">
         <div className="mx-auto w-fit"><Sayfa rapor={rapor} firma={firma} bugun={bugun} ref={sayfa} /></div>
       </div>
-      {olcek !== null && createPortal(
+      {baski && createPortal(
         <div className="yazdirma-alani">
           <style>{'@page { size: A4 landscape; margin: 7mm } .yazdirma-alani * { -webkit-print-color-adjust: exact; print-color-adjust: exact }'}</style>
-          <Sayfa rapor={rapor} firma={firma} bugun={bugun} olcek={olcek} />
+          <Sayfa rapor={rapor} firma={firma} bugun={bugun} olcek={baski.olcek} />
         </div>,
         document.body,
       )}
@@ -128,7 +140,7 @@ function Onizleme({ cari, araclar, bugun }: { cari: Record<string, CariHareket[]
 }
 
 /** Salt okunur; yalnız yönetici sayfası olan Cari Kartlar'da bulunur. */
-export function OdemesizCikisRaporu(props: { cari: Record<string, CariHareket[]>; araclar: AracSatiri[]; bugun: Date }) {
+export function OdemesizCikisRaporu(props: Props) {
   return (
     <Dialog>
       <DialogTrigger asChild>

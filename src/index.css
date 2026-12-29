@@ -133,6 +133,13 @@
 .yazdirma-alani {
   display: none;
 }
+/* Yazdırma kopyası ekranda görünmez; `afterprint` gelmezse sayfanın altında kalmasın. */
+@media screen {
+  body > .yazdirma-alani {
+    display: none;
+  }
+}
+
 @media print {
   :is(html, body):has(.yazdirma-alani) {
     background: #fff !important;
