@@ -432,7 +432,7 @@ const duzMetin = (h) => h
 const oge = (id) => (ogeler[id] ??= {
   _h: '', set innerHTML(v) { this._h = String(v) }, get innerHTML() { return this._h },
   set textContent(v) { this._h = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;') }, get textContent() { return duzMetin(this._h) },
-  value: '', options: { length: 1 }, dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} },
+  value: '', options: { length: 1 }, dataset: {}, style: {}, insertAdjacentHTML(_k, v) { this._h += String(v) }, classList: { add() {}, remove() {}, toggle() {} },
   setAttribute() {}, addEventListener() {}, querySelectorAll: () => [], parentNode: { insertAdjacentElement() {} }, remove() {},
 })
 const kart = vm.createContext({
