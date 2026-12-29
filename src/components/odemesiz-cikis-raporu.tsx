@@ -54,7 +54,7 @@ function Sayfa({ rapor, firma, bugun, ref, olcek }: {
 }) {
   return (
     <div ref={ref} style={{ width: EN, zoom: olcek, background: '#fff', color: '#000', lineHeight: 1.25, fontFamily: "'Segoe UI',Arial,sans-serif", textAlign: 'left' }}>
-      <div style={{ fontSize: '12pt', fontWeight: 800 }}>ÖDEMESİZ ÇIKIŞ RAPORU</div>
+      <div style={{ fontSize: '12pt', fontWeight: 800 }}>CARİ HESAP LİSTESİ</div>
       <div style={{ fontSize: '8.5pt', marginBottom: 6 }}>{firma || 'Tüm firmalar'} · {tarihYaz(bugun)}</div>
       <div style={{ fontSize: '9.5pt', fontWeight: 700, marginBottom: 5 }}>
         {rapor.aracSayisi} araç · {rapor.firmaSayisi} firma · Toplam {para(rapor.toplam.g, '€')} gümrük, {para(rapor.toplam.t, '₺')} TSE
@@ -99,7 +99,7 @@ function Onizleme({ cari, araclar, bugun, ilkFirma = '' }: Props) {
     if (!baski) return
     const bitti = () => setBaski(null)
     const baslik = document.title
-    document.title = 'ODEMESIZ_CIKIS_RAPORU'
+    document.title = 'Cari Hesap Listesi'
     window.addEventListener('afterprint', bitti)
     window.print()
     return () => {
@@ -112,7 +112,7 @@ function Onizleme({ cari, araclar, bugun, ilkFirma = '' }: Props) {
     <>
       <div className="flex flex-wrap items-center gap-2">
         <select
-          value={firma} onChange={(e) => setFirma(e.target.value)} aria-label="Raporda firma"
+          value={firma} onChange={(e) => setFirma(e.target.value)} aria-label="Cari Hesap Listesi firması"
           className="h-8 rounded-lg border bg-background px-2 text-sm"
         >
           <option value="">Tüm firmalar</option>
@@ -144,11 +144,11 @@ export function OdemesizCikisRaporu(props: Props) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm"><FileText /> Ödemesiz Çıkış Raporu</Button>
+        <Button type="button" variant="outline" size="sm"><FileText /> Cari Hesap Listesi</Button>
       </DialogTrigger>
       <DialogContent className="flex max-h-[92vh] flex-col gap-3 sm:max-w-[min(70rem,calc(100%-2rem))]">
         <DialogHeader>
-          <DialogTitle>Ödemesiz Çıkış Raporu</DialogTitle>
+          <DialogTitle>Cari Hesap Listesi</DialogTitle>
           <DialogDescription>Salt okunur. Aracı çıkmış, borcu kapanmamış kayıtlar; kısmi tahsilat düşülür, kullanılmamış ön ödeme düşülmez.</DialogDescription>
         </DialogHeader>
         <Onizleme {...props} />
