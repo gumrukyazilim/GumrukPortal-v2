@@ -59,10 +59,10 @@ await sina('zorunlu alanlar ve çift kayıt engeller', () => {
 })
 await sina('onay yalnız v2 düğümüne ve günlüğe yazılır', async () => {
   const d = sahte([arac()])
-  await t.hazirlikOnayla(d, SASI, true, kim())
+  await t.hazirlikOnayla(d, SASI, true, kim(), t.hazirlikOzeti(d.veri.decl[0]))
   assert.deepEqual(d.veri.decl, [arac()])
   assert.equal(t.hazirlikDurumu(arac(), d.veri.v2TseHazirlik[SASI]), 'gecerli')
-  await assert.rejects(t.hazirlikOnayla(d, SASI, true, kim()), /zaten/)
+  await assert.rejects(t.hazirlikOnayla(d, SASI, true, kim(), t.hazirlikOzeti(d.veri.decl[0])), /zaten/)
   assert.equal(Object.keys(d.veri.v2Kayit).length, 1)
   assert.equal(t.hazirlikDurumu(arac({ net: '1' }), d.veri.v2TseHazirlik[SASI]), 'eskimis')
   assert.equal(t.hazirlikDurumu(arac({ tseBelgeNo: 'B1' }), d.veri.v2TseHazirlik[SASI]), 'eskimis')
@@ -73,13 +73,13 @@ await sina('başvuru izi, eksik alan veya onay kutusu yoksa hiçbir şey yazılm
     [arac({ tseBelgeNo: 'B1' }), true, /Kilitli/], [arac({ ozetBeyan: '' }), true, /Eksik/], [arac(), false, /doğrulamadan/],
   ]) {
     const d = sahte([kayit])
-    await assert.rejects(t.hazirlikOnayla(d, SASI, kutu, kim()), hata)
+    await assert.rejects(t.hazirlikOnayla(d, SASI, kutu, kim(), t.hazirlikOzeti(kayit)), hata)
     assert.deepEqual(Object.keys(d.veri), ['decl'])
   }
 })
 await sina('kaldırma günlükte geri alma olur; eski onay yenisini kaldıramaz; yanlış uyarı çıkmaz', async () => {
   const d = sahte([arac()])
-  await t.hazirlikOnayla(d, SASI, true, kim())
+  await t.hazirlikOnayla(d, SASI, true, kim(), t.hazirlikOzeti(d.veri.decl[0]))
   const ilk = d.veri.v2TseHazirlik[SASI].kayitNo
   assert.deepEqual(m.sonradanDegisen(arac(), Object.values(d.veri.v2Kayit)), [])
   await assert.rejects(t.hazirlikKaldir(d, SASI, kim(), 'baska'), /daha yeni/)
@@ -98,13 +98,36 @@ await sina('dosya denetimi', () => {
     { name: 'coc.pdf', size: 10 }, { name: 'coc.pdf', size: 10 }, { name: 'WDBTEST0000000009.jpg', size: 10 },
     { name: 'a.exe', size: 0 }, { name: 'ordino.pdf', size: 30 * 1024 * 1024 },
   ], SASI)
-  assert.equal(r[0].onerilenAd, `${SASI}_COC.pdf`)
-  assert.equal(r[1].onerilenAd, `${SASI}_COC_2.pdf`)
+  assert.equal(r[0].onerilenAd, `COC_${SASI}.pdf`)
+  assert.equal(r[1].onerilenAd, `COC_${SASI}_2.pdf`)
   assert.deepEqual(r.map((x) => x.sorunlar.length), [0, 1, 1, 2, 1])
 })
 await sina('CSV: formül etkisiz, tırnak kaçışlı, uzun rakam bozulmaz', () => {
   const s = c.csvUret(['a'], [['=1+1'], ['x";y'], ['870323000000'], ['-5']])
   assert.ok(s.startsWith('﻿"a"\r\n'))
   assert.ok(s.includes(`"'=1+1"`) && s.includes('"x"";y"') && s.includes('="870323000000"') && s.includes(`"'-5"`))
+})
+await sina('kapalı araç ve ek başvuru izleri kilitler', async () => {
+  assert.deepEqual(engeller(arac({ evrak: 'Kapalı' })), ['Araç durumu'])
+  assert.equal(t.mukerrerIzleri(arac({ tseRaporPdfUrl: 'https://drive.google.com/file/d/x' })).length, 1)
+  assert.equal(t.mukerrerIzleri(arac({ evrakAjani: { a: { tur: 'TSE_GIAI' } } })).length, 1)
+  const d = sahte([arac({ evrak: 'Kapalı' })])
+  await assert.rejects(t.hazirlikOnayla(d, SASI, true, kim(), t.hazirlikOzeti(d.veri.decl[0])), /Araç durumu/)
+})
+await sina('GTİP yalnız şablonda da denetlenir; yakıt yoksa ve kilo geçersizse uyarı', () => {
+  assert.deepEqual(engeller(arac({ gtip: '', tseSablon: { 'tse-gtipNo': '870380', 'tse-yakitTuru': 'Benzin' } })), ['GTİP'])
+  const uyari = (d) => t.kontroller(d, 1).filter((k) => k.durum === 'uyari').map((k) => k.ad)
+  assert.ok(uyari(arac()).includes('GTİP'))
+  for (const net of ['0', 'yok', '359297350037874', '60000']) assert.ok(uyari(arac({ net })).includes('Net ağırlık'), net)
+  assert.ok(!uyari(arac({ net: '3.130 kg' })).includes('Net ağırlık'))
+})
+await sina('onay istenirken görülen değer değiştiyse yazılmaz', async () => {
+  const d = sahte([arac({ net: '1999' })])
+  await assert.rejects(t.hazirlikOnayla(d, SASI, true, kim(), t.hazirlikOzeti(arac())), /değişmiş/)
+  assert.deepEqual(Object.keys(d.veri), ['decl'])
+})
+await sina('Türkçe yazılmış dosya adları tanınır', () => {
+  const ad = (name) => df.dosyaDenetle([{ name, size: 1 }], SASI)[0].onerilenAd.split('_')[0]
+  assert.deepEqual(['ORDİNO.pdf', 'İHRACAAT beyanı.pdf', 'SÜRE uzatımı.pdf', 'BEYANNAME.pdf'].map(ad), ['ORDİNO', 'İHRACAAT', 'SÜRE', 'BEYANNAME'])
 })
 console.log(`TSE hazırlık kuralları: ${sayi} durum geçti.`)

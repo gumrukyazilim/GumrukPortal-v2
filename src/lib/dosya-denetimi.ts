@@ -2,10 +2,13 @@
 export const EN_BUYUK_MB = 20
 const TURLER = ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'xls', 'xlsx']
 const RESIMLER = ['jpg', 'jpeg', 'png', 'heic']
+/** Adlar portalın "Evrak Tarama" listesindeki gibi; eşleştirme Türkçe harflerden arındırılmış ada yapılır. */
 const EVRAK: [RegExp, string][] = [
-  [/coc|conformity|uygunluk/i, 'COC'], [/ordino/i, 'ORDINO'], [/cmr/i, 'CMR'], [/(^|[^a-z])t1([^0-9]|$)/i, 'T1'],
-  [/fatura|invoice|rechnung/i, 'FATURA'], [/atr/i, 'ATR'],
+  [/coc|conformity|uygunluk/, 'COC'], [/ordino/, 'ORDİNO'], [/cmr/, 'CMR'], [/(^|[^a-z])t1([^0-9]|$)/, 'T1'],
+  [/beyanname/, 'BEYANNAME'], [/fatura|invoice|rechnung/, 'FATURA'], [/ihraca+t/, 'İHRACAAT'], [/atr/, 'ATR'],
+  [/(^|[^a-z])sure([^a-z]|$)/, 'SÜRE'],
 ]
+const sade = (s: string) => s.replace(/[İI]/g, 'i').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i')
 
 export interface DosyaSonucu {
   ad: string
@@ -30,9 +33,9 @@ export function dosyaDenetle(dosyalar: { name: string; size: number }[], sasi: s
     if ((buyuk.match(/[A-HJ-NPR-Z0-9]{17}/g) ?? []).some((v) => /\d{4}/.test(v) && v !== sasi)) {
       sorunlar.push('Adında başka bir şasi numarası var.')
     }
-    const tur = EVRAK.find(([r]) => r.test(name))?.[1] ?? (RESIMLER.includes(uzanti) ? 'FOTO' : 'EVRAK')
+    const tur = EVRAK.find(([r]) => r.test(sade(name)))?.[1] ?? (RESIMLER.includes(uzanti) ? 'FOTO' : 'EVRAK')
     const sira = (sayac.get(`${tur}.${uzanti}`) ?? 0) + 1
     sayac.set(`${tur}.${uzanti}`, sira)
-    return { ad: name, onerilenAd: `${sasi}_${tur}${sira > 1 ? `_${sira}` : ''}.${uzanti}`, mb: size / 1024 / 1024, sorunlar }
+    return { ad: name, onerilenAd: `${tur}_${sasi}${sira > 1 ? `_${sira}` : ''}.${uzanti}`, mb: size / 1024 / 1024, sorunlar }
   })
 }

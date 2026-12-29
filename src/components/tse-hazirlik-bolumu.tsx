@@ -6,7 +6,7 @@ import type { AracSatiri } from '@/lib/arac'
 import { dosyaDenetle, EN_BUYUK_MB, type DosyaSonucu } from '@/lib/dosya-denetimi'
 import { sasiAnahtari } from '@/lib/duzenle'
 import {
-  driveAdresi, hazirlikDurumu, hazirlikKaldir, hazirlikOnayla, kontroller, mukerrerIzleri, paketDurumu, paketListesi,
+  driveAdresi, hazirlikDurumu, hazirlikKaldir, hazirlikOnayla, hazirlikOzeti, kontroller, mukerrerIzleri, paketDurumu, paketListesi,
   paketOzeti, type Hazirlik,
 } from '@/lib/tse-hazirlik'
 import { Bolum } from './detay'
@@ -24,7 +24,8 @@ export function TseHazirlikBolumu({ satir, duzenle, hazirlik, ayniSasi }: {
   const d = satir.arac
   const sasi = sasiAnahtari(d.sasi)
   const [baktim, setBaktim] = useState(false)
-  const [onayIste, setOnayIste] = useState<'onayla' | 'kaldir' | null>(null)
+  // Onay istenirken ekranda görülen değerler sabitlenir.
+  const [onayIste, setOnayIste] = useState<{ tur: 'onayla' | 'kaldir'; gorulen: string } | null>(null)
   const [mesgul, setMesgul] = useState(false)
   const [mesaj, setMesaj] = useState<{ hata: boolean; metin: string } | null>(null)
   const [dosyalar, setDosyalar] = useState<DosyaSonucu[]>([])
@@ -39,8 +40,9 @@ export function TseHazirlikBolumu({ satir, duzenle, hazirlik, ayniSasi }: {
     setMesgul(true)
     setMesaj(null)
     try {
-      await duzenle((depo, kim) => (onayIste === 'kaldir' ? hazirlikKaldir(depo, sasi, kim) : hazirlikOnayla(depo, sasi, baktim, kim)))
-      setMesaj({ hata: false, metin: onayIste === 'kaldir' ? 'Hazırlık onayı kaldırıldı.' : 'Hazırlık onaylandı. Hiçbir yere gönderilmedi.' })
+      const istek = onayIste!
+      await duzenle((depo, kim) => (istek.tur === 'kaldir' ? hazirlikKaldir(depo, sasi, kim) : hazirlikOnayla(depo, sasi, baktim, kim, istek.gorulen)))
+      setMesaj({ hata: false, metin: istek.tur === 'kaldir' ? 'Hazırlık onayı kaldırıldı.' : 'Hazırlık onaylandı. Hiçbir yere gönderilmedi.' })
       setBaktim(false)
     } catch (e) {
       setMesaj({ hata: true, metin: e instanceof Error ? e.message : String(e) })
@@ -84,19 +86,19 @@ export function TseHazirlikBolumu({ satir, duzenle, hazirlik, ayniSasi }: {
           {onayIste ? (
             <>
               <Button type="button" size="sm" onClick={() => void uygula()} disabled={mesgul}>
-                {mesgul ? 'Kaydediliyor…' : onayIste === 'kaldir' ? 'Kaldırmayı onayla' : 'Onayla ve kaydet'}
+                {mesgul ? 'Kaydediliyor…' : onayIste.tur === 'kaldir' ? 'Kaldırmayı onayla' : 'Onayla ve kaydet'}
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => setOnayIste(null)} disabled={mesgul}>Vazgeç</Button>
             </>
           ) : (
             <>
               {durum !== 'gecerli' && (
-                <Button type="button" size="sm" disabled={!!izler.length || !!engel || !baktim} onClick={() => { setMesaj(null); setOnayIste('onayla') }}>
+                <Button type="button" size="sm" disabled={!!izler.length || !!engel || !baktim} onClick={() => { setMesaj(null); setOnayIste({ tur: 'onayla', gorulen: hazirlikOzeti(d) }) }}>
                   Hazırlığı onayla
                 </Button>
               )}
               {hazirlik && (
-                <Button type="button" size="sm" variant="outline" onClick={() => { setMesaj(null); setOnayIste('kaldir') }}>
+                <Button type="button" size="sm" variant="outline" onClick={() => { setMesaj(null); setOnayIste({ tur: 'kaldir', gorulen: '' }) }}>
                   Hazırlığı kaldır
                 </Button>
               )}
@@ -124,7 +126,7 @@ export function TseHazirlikBolumu({ satir, duzenle, hazirlik, ayniSasi }: {
 
       <Bolum baslik="Dosya denetimi (yükleme yapılmaz)">
         <p className="mb-2 text-xs text-muted-foreground">
-          Seçtiğiniz dosyalar hiçbir yere gönderilmez. Tür, boyut (en çok {EN_BUYUK_MB} MB), yinelenen dosya ve şasi uyumu denetlenir.
+          Seçtiğiniz dosyalar hiçbir yere gönderilmez. Tür, yinelenen dosya ve şasi uyumu denetlenir; {EN_BUYUK_MB} MB üstü için uyarılır. Ad önerisi portalın tarama adıyla aynıdır.
         </p>
         <Input type="file" multiple aria-label="Denetlenecek dosyalar" accept=".pdf,.jpg,.jpeg,.png,.heic,.xls,.xlsx"
           onChange={(e) => setDosyalar(dosyaDenetle([...(e.target.files ?? [])], sasi))} />

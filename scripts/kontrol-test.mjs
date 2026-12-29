@@ -18,6 +18,8 @@ const YASAK = {
   'firebase storage': [`import { uploadBytes } from 'firebase/storage'`],
   'firebase iç paket': [`import { set } from '@firebase/database'`],
   'firebase hesap açma': [`import { createUserWithEmailAndPassword } from 'firebase/auth'`],
+  'webhook gönderimi': [`fetch('https://ornek.example.net/webhook/basvuru', { method: 'POST' })`],
+  'GAS mail gönderimi': [`const U = '${GAS}?action=sendTseMail'\nfetch(U)`, K],
   'firebase REST': [`const a = 'https://gumruk-portal-default-rtdb.europe-west1.firebasedatabase.app/x.json'`],
   'GAS yazma eylemi': [`const U = '${GAS}?action=tarifeKaydet'\nfetch(U)`, K],
   'GAS ek parametre': [`const U = '${GAS}?action=tarifeGetir&sil=1'\nfetch(U)`, K],

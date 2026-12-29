@@ -350,6 +350,14 @@ for (let i = 0; i < 5_000; i++) {
       }
     }
   }
+  const DM = vm.createContext({})
+  const kb = motor.indexOf('function kgAyristir(')
+  vm.runInContext(motor.slice(kb, motor.indexOf('\n  }', kb) + 4), DM)
+  const gb = motor.indexOf('var KILO_UST_SINIR')
+  vm.runInContext(motor.slice(gb, motor.indexOf('// Elle girilen metni', gb)), DM)
+  for (const v of ['', 0, '0', 3130, '3130', '3.130 kg', '2475.000000', '2518,000', 50000, '50.000', 50001, '50.001', '1234567', '0003130000', '359297350037874', 'yok', '1 850', '1.850', '12,5', '1,234.5', '1.234,5']) {
+    esit('net kilo geçerli', DM.kiloGecerli(v), tseHazirlik.kiloGecerli(v), v)
+  }
   const baglanti = readFileSync(yol('../../tse-baglanti.js'), 'utf8')
   const vin = new RegExp(baglanti.match(/const VIN_RE = \/(.*?)\/;/)[1])
   const ozet = new RegExp(baglanti.match(/if \(!\/(.*?)\/\.test\(ozet\)\)/)[1])
