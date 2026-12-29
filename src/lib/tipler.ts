@@ -61,6 +61,7 @@ export interface Arac {
   tirUlke?: string
   tirUlkeKodu?: string
   girisGumrukKodu?: string | number
+  girisGumrukKaynak?: string
   mrnNo?: string
   faturaNo?: string
   faturaTarih?: string

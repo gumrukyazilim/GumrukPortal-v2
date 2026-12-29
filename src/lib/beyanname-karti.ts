@@ -42,9 +42,27 @@ const FIRMA_SABITLERI: Record<string, { unvan: string; vergiNo: string; otvMuafi
   },
 }
 
+// Resmî NCTS adres listesi (13.10.2026); portaldaki GUMRUK_GIRIS_KODLARI ile aynı
 const GUMRUKLER: Record<string, string> = {
-  '220200': 'KAPIKULE', '220300': 'HAMZABEYLİ', '220400': 'İPSALA', '342400': 'YEŞİLKÖY', '341200': 'MURATBEY',
-  '341400': 'ERENKÖY', '340200': 'AMBARLI', '410800': 'DİLOVASI', '350400': 'ÇEŞME', '341300': 'PENDİK',
+  '220200': 'KAPIKULE',
+  '220400': 'KAPIKULE GAR',
+  '221300': 'HAMZABEYLİ',
+  '220500': 'İPSALA',
+  '220600': 'UZUNKÖPRÜ',
+  '220700': 'PAZARKULE',
+  '220800': 'DEREKÖY',
+  '080200': 'SARP',
+  '041600': 'GÜRBULAK',
+  '210400': 'HABUR',
+  '651000': 'KAPIKÖY',
+  '342400': 'YEŞİLKÖY',
+  '341300': 'MURATBEY',
+  '341200': 'ERENKÖY',
+  '343100': 'AMBARLI',
+  '410500': 'DİLOVASI',
+  '351000': 'ÇEŞME',
+  '343400': 'PENDİK',
+  '343500': 'HALKALI GAR',
 }
 
 type Ulke = [ulke: string, kod: string, isaret: string]
@@ -394,7 +412,12 @@ export function beyannameKarti(d: Arac, ek: { vergiNo?: string; bankaListesi?: B
       ...(metin(d.not) ? [alan('Not', d.not, { genis: true })] : []),
     ] },
     { baslik: '3. Gümrük İdaresi ve Taşıma Bilgileri', alanlar: [
-      alan('Giriş Gümrük Kapısı & Kodu', `${gKod || '220200'} - ${GUMRUKLER[gKod || '220200'] ?? ''}`, { kopya: gKod || '220200', ...varsayilan(!gKod) }),
+      alan('Giriş Gümrük Kapısı & Kodu', gKod && `${gKod} - ${GUMRUKLER[gKod] ?? 'resmî listede yok, kontrol edin'}`, {
+        kopya: gKod,
+        ...(!gKod ? { not: 'T1/T2 51. kutu okunamadı', uyari: true }
+          : !GUMRUKLER[gKod] ? { uyari: true }
+            : d.girisGumrukKaynak ? { not: `Kaynak: ${metin(d.girisGumrukKaynak)}` } : {}),
+      }),
       alan('Taşıyıcı Tır Plakası', plaka),
       alan('Taşıyıcı Ülke', ulke?.[0] ?? d.tirUlke),
       alan('Plaka / BİLGE Kodu', ulke ? `${ulke[1]} / ${ulke[2]}` : d.tirUlkeKodu),
