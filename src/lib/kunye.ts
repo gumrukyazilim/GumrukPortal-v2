@@ -189,15 +189,24 @@ export function yakitTipi(d: Arac): string {
 
 const GIRIS_GUMRUKLERI: Record<string, string> = {
   '220200': 'Kapıkule',
-  '220300': 'Hamzabeyli',
-  '220400': 'İpsala',
+  '220400': 'Kapıkule Gar',
+  '221300': 'Hamzabeyli',
+  '220500': 'İpsala',
+  '220600': 'Uzunköprü',
+  '220700': 'Pazarkule',
+  '220800': 'Dereköy',
+  '080200': 'Sarp',
+  '041600': 'Gürbulak',
+  '210400': 'Habur',
+  '651000': 'Kapıköy',
   '342400': 'Yeşilköy',
-  '341200': 'Muratbey',
-  '341400': 'Erenköy',
-  '340200': 'Ambarlı',
-  '410800': 'Dilovası',
-  '350400': 'Çeşme',
-  '341300': 'Pendik',
+  '341300': 'Muratbey',
+  '341200': 'Erenköy',
+  '343100': 'Ambarlı',
+  '410500': 'Dilovası',
+  '351000': 'Çeşme',
+  '343400': 'Pendik',
+  '343500': 'Halkalı Gar',
 }
 
 export function girisGumrugu(d: Arac): string {

@@ -493,6 +493,7 @@ for (let i = 0; i < 4000; i++) {
   const alanlar = v.bolumler.flatMap((b) => b.alanlar)
   for (const [id, ad] of ALANLAR) {
     let eski = duzMetin(ogeler[id]?._h ?? '')
+    if (eski.startsWith('— okunamadı')) eski = '' // v2'de okunamayan alan boş (eksik) gösterilir
     // Kayıtta vergi no yoksa portal firma kartından bakar; burada firma kartı yok.
     esit(`beyanname ${ad}`, sadelestir(eski), sadelestir(alanlar.find((a) => a.ad === ad).deger), d)
   }
