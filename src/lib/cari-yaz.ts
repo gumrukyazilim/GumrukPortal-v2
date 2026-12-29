@@ -6,7 +6,8 @@
 import { bedeller, type Tutar } from './cari'
 import { tarihOku, tarihYaz } from './bicim'
 import type { Depo, Kim } from './duzenle'
-import type { CariHareket } from './tipler'
+import type { AracSatiri } from './arac'
+import type { CariHareket, FirmaMeta } from './tipler'
 
 export type CariSatir = CariHareket & { v2Id?: string }
 
@@ -144,6 +145,15 @@ async function kartOku(depo: Depo, firma: string) {
   return liste as (CariSatir | null)[]
 }
 
+/** Portaldaki araç listesi: aynı vergi/TC numaralı firmaların araçları; yoksa firma adı eşleşenler. */
+export function firmaAraclari(firma: string, araclar: AracSatiri[], meta: Record<string, FirmaMeta> | null): AracSatiri[] {
+  const no = (f: unknown) => String(meta?.[String(f ?? '')]?.vergiNo || meta?.[String(f ?? '')]?.tcNo || '').trim()
+  const tekil = (liste: AracSatiri[]) => [...new Map(liste.map((s) => [String(s.arac.sasi), s])).values()]
+  const sasili = araclar.filter((s) => s.arac.sasi)
+  const ayniNo = no(firma) ? sasili.filter((s) => no(s.arac.firma) === no(firma)) : []
+  return tekil(ayniNo.length ? ayniNo : sasili.filter((s) => String(s.arac.firma ?? '').toUpperCase() === firma.toUpperCase()))
+}
+
 /** `v2Id` onay istenirken bir kez üretilir; tekrar denemek ikinci satır yazmaz. */
 export async function hareketEkle(
   depo: Depo, { firma, giris, v2Id, yineDe }: { firma: string; giris: CariGiris; v2Id: string; yineDe: boolean },
@@ -158,7 +168,18 @@ export async function hareketEkle(
     if (benzer) throw new BenzerHareket(benzer)
   }
   const liste = await kartOku(depo, firma)
-  if (varMi(liste)) return
+  if (varMi(liste)) {
+    // Satır yazılmış ama son adım yarıda kalmış olabilir: uyarı işaretini ve günlüğü tamamla.
+    const gunluk = ((await depo.oku('v2CariKayit')) ?? {}) as Record<string, CariKaydi>
+    const yarim = Object.entries(gunluk).filter(([, k]) => k.v2Id === v2Id && !k.geriAlinan && k.durum === 'basladi')
+    if (yarim.length) {
+      await depo.guncelle({
+        _meta: { updatedAt: simdi, device: 'v2-web' },
+        ...Object.fromEntries(yarim.map(([id]) => [`v2CariKayit/${id}/durum`, 'tamam'])),
+      })
+    }
+    return
+  }
   denetle(liste)
   await islemYap(depo, firma, { firma, t: simdi, kim, durum: 'basladi', v2Id, satir }, kayitNo, (m) => {
     if (varMi(m)) return undefined

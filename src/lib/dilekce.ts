@@ -34,18 +34,41 @@ const isoTarih = (ham: unknown) => {
   return d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : ''
 }
 
-/** Araç kaydından doldurulabilen alanlar; gerisi elle yazılır. İmza bilerek boş bırakılır. */
+/** Portaldaki _dlkCezaKararNo: evrak ajanının yazdığı ceza kararı numarası. */
+function cezaKararNo(d: Record<string, unknown>): string {
+  const liste = Object.values((d.ekTahakkuklar ?? {}) as Record<string, { tur?: string; kararNo?: unknown } | null>)
+  const k = liste.find((x) => x?.tur === 'CEZA_KARARI' && x.kararNo) ?? liste.find((x) => /CK/i.test(String(x?.kararNo || '')))
+  return k ? String(k.kararNo) : ''
+}
+
+/**
+ * Portaldaki dilekceAracSecildi eşlemesi. Unvan ve imza yetkilisi bilerek doldurulmaz;
+ * portalın üç araca özel elle yazdığı kıymet yazı numaraları da alınmadı.
+ */
 export function onDoldur(anahtar: string, satir: AracSatiri, vergiNo: string, bugun: Date): Record<string, string> {
-  const d = satir.arac
-  const yazi = (v: unknown) => String(v ?? '').trim()
+  const d = satir.arac as unknown as Record<string, unknown>
+  const yazi = (...v: unknown[]) => String(v.find(Boolean) ?? '').trim()
+  const yaziNo1 = yazi(d.kiymetYaziNo1, d.yaziNo1, d.dosyaNo)
   const bilinen: Record<string, string> = {
     firma: yazi(d.firma), sasi: yazi(d.sasi), marka: yazi(d.marka), model: yazi(d.model), yil: yazi(d.yil),
-    beyanname: yazi(d.beyanname), vkn: vergiNo, distributor: distributorBul(yazi(d.marka)),
-    tescil_tarihi: tarihOku(d.beynmCif) ? tarihYaz(tarihOku(d.beynmCif)) : '',
+    beyanname: yazi(d.beyanname), fatura: yazi(d.fatura), kiymet: yazi(d.kiymet), mrn: yazi(d.ozetBeyan),
+    distributor: distributorBul(yazi(d.marka)), vkn: vergiNo,
+    kiymet_yazi_no_1: yaziNo1,
+    kiymet_yazi_tarih_1: isoTarih(yazi(d.kiymVv, d.kiymGt, d.kiymetTarihi1, d.tarih)),
+    kiymet_yazi_no_2: yazi(d.kiymetYaziNo2, d.yaziNo2, d.tekitNo),
+    kiymet_yazi_tarih_2: isoTarih(yazi(d.tekitTarih, d.kiymetTarihi2)),
+    dosya_no: yazi(d.kiymetGelenCevap) || yaziNo1,
+    kiymet_tarihi: isoTarih(d.kiymGt),
+    giris_tarihi: isoTarih(yazi(d.antTarih, d.tarih, d.tahminiGelis)),
+    gelis_tarihi: isoTarih(yazi(d.antTarih, d.tarih, d.tahminiGelis)),
+    tescil_tarihi: yazi(d.beynmCif, d.tarih),
+    ceza_karar_no: yazi(d.cezaKararNo) || cezaKararNo(d),
+    uzlasma_no: yazi(d.uzlasmaNo),
+    makbuz_tarihi: yazi(d.uzlasmaMakbuzTarih),
+    makbuz_no: yazi(d.uzlasmaMakbuzNo),
   }
   return Object.fromEntries(SABLONLAR[anahtar].alanlar.map((a: DilekceAlani) => [
-    a.id,
-    a.bugun ? tarihYaz(bugun).split('.').join(' / ') : bilinen[a.id] || a.varsayilan || (a.tip === 'date' && a.id === 'tarih' ? isoTarih(d.beynmCif) : ''),
+    a.id, a.bugun ? tarihYaz(bugun).split('.').join(' / ') : bilinen[a.id] || a.varsayilan || '',
   ]))
 }
 
@@ -65,7 +88,9 @@ export function dilekceMetni(anahtar: string, girilen: Record<string, string>, b
     goster[id] = a.tip === 'date' && iso ? `${iso[3]}.${iso[2]}.${iso[1]}` : a.etiket.includes('€') && v && id !== 'fark' ? para(paraOku(v)) : v
   }
   const metin = typeof s.metin === 'function' ? s.metin(raw) : s.metin
-  return metin.replace(/\{\{(\w+)\}\}/g, (_, p: string) => {
+  // Portal tarihi belgenin üstüne ayrıca basar.
+  const tarih = alanlar.has('dilekce_tarihi') ? raw.dilekce_tarihi || tarihYaz(bugun).split('.').join(' / ') : tarihYaz(bugun)
+  return `Tarih: ${tarih}\n\n` + metin.replace(/\{\{(\w+)\}\}/g, (_, p: string) => {
     const id = p.toLowerCase()
     if (goster[id]) return goster[id]
     if (id === 'kiymet_yazi_no_1' || id === 'kiymet_yazi_no_2') return 'E-........................'

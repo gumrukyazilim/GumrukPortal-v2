@@ -249,7 +249,7 @@ for (let i = 0; i < 5_000; i++) {
     `${parca('window.DILEKCE_SABLONLARI = {', '\n};')}\n};`,
     parca('window._dlkDate = function', 'window._dlkAlanId ='),
     parca('window._dlkPara = function', '// Bugünün tarihi GG.AA.YYYY'),
-    `window._dlkBugun = () => '' `,
+    `window._dlkBugun = () => '${bicim.tarihYaz(bugun)}' `,
     parca('window.dilekceHtmlUret = function', 'window.dilekceOnizleGuncelle = function'),
     parca('window.cleanBrand = function', '};') + '};',
     parca('window.findDistributor = function', '\n};') + '\n};',
@@ -273,12 +273,61 @@ for (let i = 0; i < 5_000; i++) {
         girilen[a.id] = alan[p._dlkAlanId(p.DILEKCE_SABLONLARI[anahtar].alanlar.find((x) => x.id === a.id))] = v
       }
       const belge = duz(p.dilekceHtmlUret(anahtar))
+      esit(`dilekçe tarihi ${anahtar}`, true, belge.includes(duz(dilekce.dilekceMetni(anahtar, girilen, bugun).split('\n')[0])), { belge })
       const govde = dilekce.dilekceMetni(anahtar, girilen, bugun)
-        .replace(/^[^\n]*\n/, '').replace(/\n?Saygılarımızla[\s\S]*$/i, '')
+        .replace(/^Tarih:[^\n]*\n\n/, '').replace(/^[^\n]*\n/, '').replace(/\n?Saygılarımızla[\s\S]*$/i, '')
       for (const blok of govde.split(/\n\s*\n/)) {
         const b = duz(blok.trim().replace(/^konu\s*:/i, '').replace(/^\s*ekler\s*:/i, ''))
         if (!b || /^\.{3,}$/.test(b) || /^\d{1,2}\.\d{1,2}\.\d{4}$/.test(b)) continue
         esit(`dilekçe ${anahtar}`, true, belge.includes(b), { b, belge })
+      }
+    }
+  }
+}
+
+// Dilekçe ön doldurma: aynı araç seçildiğinde portalın alanlara yazdığı değerler v2 ile aynı olmalı
+{
+  const alan = {}
+  const p = vm.createContext({ console })
+  p.window = p
+  p.document = { getElementById: (id) => (id in alan ? { get value() { return alan[id] }, set value(v) { alan[id] = v } } : null) }
+  vm.runInContext([
+    `${parca('window.DILEKCE_SABLONLARI = {', '\n};')}\n};`,
+    parca('window._dlkBugunBosluklu =', 'window._dlkFirmaKimlik ='),
+    parca('window._dlkCezaKararNo = function', '// Bilinen firma → imza yetkilisi'),
+    parca('window._dlkIsoDate = function', 'window.dilekcelerInit ='),
+    parca('window.getKiymetYaziBilgileri = function', 'window.dilekceKIYMETViaGAS'),
+    parca('window.cleanBrand = function', '};') + '};',
+    parca('window.findDistributor = function', '\n};') + '\n};',
+    parca('window.dilekceAracSecildi = function', 'window._dlkMahreceFirmaDoldur = function'),
+  ].join('\n'), p)
+  p.getFirmaDetay = (f) => ({ tamUnvan: f, imzaYetkilisi: '........................' })
+  p.trToIso = (x) => p._dlkIsoDate(x)
+  p.dilekceOnizleGuncelle = () => {}
+  p._dlkMahreceFirmaDoldur = () => {}
+  for (const [anahtar, s] of Object.entries(SABLONLAR)) {
+    for (let i = 0; i < 200; i++) {
+      const olsun = (v) => (rast() < 0.6 ? v : sec(['', undefined]))
+      const d = {
+        firma: 'ÖRNEK OTOMOTİV', sasi: 'ORNEKSASI00000001', marka: sec(['BMW', 'Audi', 'Bilinmeyen']), model: olsun('X5'), yil: olsun('2026'),
+        beyanname: olsun('26341200IM000001'), fatura: olsun('100000'), kiymet: olsun('125000'), ozetBeyan: olsun('26DE1'),
+        kiymVv: olsun('01.02.2026'), kiymGt: olsun('05.03.2026'), tekitTarih: olsun('10.03.2026'), tarih: olsun('11.01.2026'),
+        antTarih: olsun('12.01.2026'), beynmCif: olsun('15.04.2026'), dosyaNo: olsun('D-1'), kiymetYaziNo1: olsun('Y-1'),
+        tekitNo: olsun('T-2'), kiymetGelenCevap: olsun('C-9'), uzlasmaNo: olsun('U-3'), uzlasmaMakbuzTarih: olsun('01.05.2026'),
+        uzlasmaMakbuzNo: olsun('M-4'), cezaKararNo: olsun('K-5'),
+        ekTahakkuklar: sec([undefined, [{ tur: 'CEZA_KARARI', kararNo: 'CK-7' }], [{ tur: 'X', kararNo: '12CK3' }]]),
+      }
+      const sablon = p.DILEKCE_SABLONLARI[anahtar]
+      for (const k of Object.keys(alan)) delete alan[k]
+      for (const a of sablon.alanlar) alan[p._dlkAlanId?.(a) ?? a.domId ?? `dlk-f-${a.id}`] = typeof a.varsayilan === 'function' ? a.varsayilan() : a.varsayilan ?? ''
+      p.declarationsData = [d]
+      p._dlkAktifSablon = anahtar
+      p.dilekceAracSecildi('0')
+      const v = dilekce.onDoldur(anahtar, { arac: d }, alan['dlk-f-vkn'] ?? '', bugun)
+      for (const a of sablon.alanlar) {
+        if (a.hesaplanan || a.id === 'imza') continue
+        const eski = String(alan[a.domId ?? `dlk-f-${a.id}`] ?? '').replace(/^\.+$/, '').trim()
+        esit(`ön doldurma ${anahtar}.${a.id}`, eski, v[a.id] ?? '', d)
       }
     }
   }

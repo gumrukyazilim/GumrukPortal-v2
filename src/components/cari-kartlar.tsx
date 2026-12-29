@@ -9,7 +9,7 @@ import {
 } from '@/lib/cari'
 import type { Ton } from '@/lib/renk'
 import type { ListeSecimi } from '@/lib/sabitler'
-import type { CariHareket } from '@/lib/tipler'
+import type { CariHareket, FirmaMeta } from '@/lib/tipler'
 import { cn } from '@/lib/utils'
 import type { Duzenle } from '@/data/kaynak'
 import type { CariKaydi } from '@/lib/cari-yaz'
@@ -123,6 +123,7 @@ function Hareketler({ satir, onArac, duzenle, gunluk }: {
 interface Props {
   cari: Record<string, CariHareket[]>
   araclar: AracSatiri[]
+  meta: Record<string, FirmaMeta> | null
   bugun: Date
   secim: ListeSecimi<CariFiltre>
   onSecim: (s: ListeSecimi<CariFiltre>) => void
@@ -132,7 +133,7 @@ interface Props {
   gunluk: Record<string, CariKaydi> | null
 }
 
-export function CariKartlar({ cari, araclar, bugun, secim, onSecim, onArac, duzenle, gunluk }: Props) {
+export function CariKartlar({ cari, araclar, meta, bugun, secim, onSecim, onArac, duzenle, gunluk }: Props) {
   const [seciliId, setSeciliId] = useState<string | null>(null)
   const [acik, setAcik] = useState(false)
   const tumu = useMemo(() => cariSatirlari(cari, araclar), [cari, araclar])
@@ -199,7 +200,7 @@ export function CariKartlar({ cari, araclar, bugun, secim, onSecim, onArac, duze
               <div key={secili.id} className="min-h-0 flex-1 overflow-y-auto">
                 {duzenle && (
                   <>
-                    <CariHareketEkle firma={secili.firma} liste={cari[secili.firma]} araclar={araclar} duzenle={duzenle} />
+                    <CariHareketEkle firma={secili.firma} liste={cari[secili.firma]} araclar={araclar} meta={meta} duzenle={duzenle} />
                     <KayipHareketler firma={secili.firma} liste={cari[secili.firma]} gunluk={gunluk} />
                   </>
                 )}

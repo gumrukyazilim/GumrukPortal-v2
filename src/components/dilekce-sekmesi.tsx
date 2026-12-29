@@ -45,7 +45,7 @@ export function DilekceSekmesi({ satir, vergiNo, bugun }: { satir: AracSatiri; v
           <KopyalaDugmesi metin={metin} ad="Metni kopyala" />
           {elle !== null && <Button type="button" size="sm" variant="ghost" onClick={() => setElle(null)}>Şablona dön</Button>}
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Taslak kaydedilmez. Göndermeden önce noktalı yerleri ve imzayı tamamlayın.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Taslak kaydedilmez. Göndermeden önce firmanın resmî unvanını, noktalı yerleri ve imzayı kontrol edin.</p>
       </Bolum>
     </>
   )

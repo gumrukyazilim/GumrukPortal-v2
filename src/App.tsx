@@ -218,7 +218,7 @@ export default function App() {
             <OzetBeyan araclar={satirlar} bugun={bugun} secim={ozetSecim} onSecim={setOzetSecim} onArac={aracAc} />
           )}
           {veri.tur === 'hazir' && sayfa.id === 'cari' && (veri.cari ? (
-            <CariKartlar cari={veri.cari} araclar={satirlar} bugun={bugun} secim={cariSecim} onSecim={setCariSecim} onArac={aracAc} duzenle={duzenle} gunluk={veri.cariGunluk} />
+            <CariKartlar cari={veri.cari} araclar={satirlar} meta={veri.firmaMeta} bugun={bugun} secim={cariSecim} onSecim={setCariSecim} onArac={aracAc} duzenle={duzenle} gunluk={veri.cariGunluk} />
           ) : <Yukleniyor ne="Cari kartlar" />)}
           {veri.tur === 'hazir' && sayfa.id === 'firma' && (veri.firmaAdlari && veri.firmaMeta && veri.gelecek && veri.gelecekSilinen ? (
             <FirmaArsivi

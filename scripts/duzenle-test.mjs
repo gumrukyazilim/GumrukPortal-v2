@@ -239,6 +239,29 @@ await sina('aynı onayın tekrarı ikinci satır yazmaz; benzer hareket onaysız
   await ekle(d, tahsilat, { v2Id: 't' })
   await assert.rejects(ekle(d, tahsilat, { v2Id: 'u' }), /benzer/)
 })
+await sina('son adım hata verirse tekrar deneme tek satır bırakır, günlüğü ve _meta işaretini tamamlar', async () => {
+  const d = cariSahte(eskiSatirlar())
+  const asil = d.guncelle
+  d.guncelle = async (yama) => {
+    if (yama._meta) throw new Error('bağlantı koptu')
+    return asil(yama)
+  }
+  await assert.rejects(ekle(d, borc, { v2Id: 'a' }), /koptu/)
+  assert.equal(cariGunluk(d)[0][1].durum, 'basladi')
+  d.guncelle = asil
+  await ekle(d, borc, { v2Id: 'a' })
+  assert.equal(kart(d).length, 3)
+  assert.deepEqual(cariGunluk(d).map(([, k]) => k.durum), ['tamam'])
+  assert.equal(d.veri._meta.device, 'v2-web')
+})
+await sina('araç listesi: aynı vergi numaralı firmalar, numara yoksa ad', async () => {
+  const s = (firma, sasi) => ({ id: sasi, arac: { firma, sasi } })
+  const l = [s('A', '1'), s('A Ltd', '2'), s('B', '3'), s('a', '1')]
+  const liste = (f, meta) => c.firmaAraclari(f, l, meta).map((x) => x.arac.sasi)
+  assert.deepEqual(liste('A', { A: { vergiNo: '9' }, 'A Ltd': { tcNo: '9' } }), ['1', '2'])
+  assert.deepEqual(liste('A', null), ['1'])
+  assert.deepEqual(liste('A_', { A_: { vergiNo: '7' } }), [])
+})
 await sina('araya portal satırı girerse korunur; araya benzeri girerse yazılmaz', async () => {
   const d = cariSahte(eskiSatirlar())
   d.araya = () => kart(d).unshift({ aciklama: 'portal', gumrukBedeli: 9 })

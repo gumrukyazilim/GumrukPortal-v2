@@ -6,10 +6,10 @@ import type { AracSatiri } from '@/lib/arac'
 import { paraYaz } from '@/lib/bicim'
 import { bedeller, type Tutar } from '@/lib/cari'
 import {
-  bakiye, BenzerHareket, girisHatasi, hareketEkle, hareketGeriAl, type CariGiris, type CariKaydi,
+  bakiye, BenzerHareket, firmaAraclari, girisHatasi, hareketEkle, hareketGeriAl, type CariGiris, type CariKaydi,
 } from '@/lib/cari-yaz'
 import { geriAlinabilir, gunlukDurumlari } from '@/lib/gunluk'
-import type { CariHareket } from '@/lib/tipler'
+import type { CariHareket, FirmaMeta } from '@/lib/tipler'
 import { Bolum } from './detay'
 
 const ikili = ({ g, t }: Tutar) => `${paraYaz(g, '€', true)} · ${paraYaz(t, '₺', true)}`
@@ -18,10 +18,11 @@ const SECIM = 'h-8 w-full rounded-lg border border-input bg-background px-2 text
 
 interface Onay { giris: CariGiris; v2Id: string; yineDe: boolean; benzer?: CariHareket }
 
-export function CariHareketEkle({ firma, liste, araclar, duzenle }: {
+export function CariHareketEkle({ firma, liste, araclar, meta, duzenle }: {
   firma: string
   liste: CariHareket[]
   araclar: AracSatiri[]
+  meta: Record<string, FirmaMeta> | null
   duzenle: Duzenle
 }) {
   const [acik, setAcik] = useState(false)
@@ -33,8 +34,8 @@ export function CariHareketEkle({ firma, liste, araclar, duzenle }: {
   const [onay, setOnay] = useState<Onay | null>(null)
   const [mesaj, setMesaj] = useState<{ hata: boolean; metin: string } | null>(null)
   const [mesgul, setMesgul] = useState(false)
-  const firmaAraclari = araclar.filter((s) => s.arac.firma === firma && s.arac.sasi)
-  const arac = tur === 'borc' ? firmaAraclari.find((s) => s.id === aracId) : undefined
+  const secenekler = firmaAraclari(firma, araclar, meta)
+  const arac = tur === 'borc' ? secenekler.find((s) => s.id === aracId) : undefined
 
   const iste = (e: FormEvent) => {
     e.preventDefault()
@@ -61,10 +62,8 @@ export function CariHareketEkle({ firma, liste, araclar, duzenle }: {
       setAciklama('')
     } catch (e) {
       if (e instanceof BenzerHareket) setOnay({ ...onay, yineDe: true, benzer: e.satir })
-      else {
-        setMesaj({ hata: true, metin: hataMetni(e) })
-        setOnay(null)
-      }
+      // Panel açık kalır: tekrar deneme aynı `v2Id` ile yapılır, ikinci satır yazılmaz.
+      else setMesaj({ hata: true, metin: hataMetni(e) })
     }
     setMesgul(false)
   }
@@ -91,7 +90,7 @@ export function CariHareketEkle({ firma, liste, araclar, duzenle }: {
             <Button type="button" size="sm" onClick={() => void onayla()} disabled={mesgul}>
               {mesgul ? 'Kaydediliyor…' : onay.benzer ? 'Yine de ekle' : 'Onayla ve ekle'}
             </Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => setOnay(null)} disabled={mesgul}>Vazgeç</Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => { setOnay(null); setMesaj(null) }} disabled={mesgul}>Vazgeç</Button>
           </div>
         </div>
       ) : (
@@ -105,7 +104,7 @@ export function CariHareketEkle({ firma, liste, araclar, duzenle }: {
           {tur === 'borc' && (
             <select aria-label="Araç" className={SECIM} value={aracId} onChange={(e) => setAracId(e.target.value)}>
               <option value="">Araç seçmeden (elle açıklama)</option>
-              {firmaAraclari.map((s) => (
+              {secenekler.map((s) => (
                 <option key={s.id} value={s.id}>{[s.arac.marka, s.arac.model].filter(Boolean).join(' ')} · {String(s.arac.sasi).slice(-6)}</option>
               ))}
             </select>
