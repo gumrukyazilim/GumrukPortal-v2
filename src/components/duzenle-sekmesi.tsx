@@ -8,6 +8,7 @@ import { evrakDurumlari, TSE_ETIKET, type AracSatiri, type TseDurum } from '@/li
 import { tarihOku, tarihYaz } from '@/lib/bicim'
 import {
   alanAdi, degerOku, degistir, NOT_SINIRI, etiketle, geriAl, sasiAnahtari, sonradanDegisen, TARIH_ALANLARI,
+  SABLON_GTIP, sablonGtipOnerisi,
   type Degerler, type DegisiklikKaydi,
 } from '@/lib/duzenle'
 import { Bolum } from './detay'
@@ -72,6 +73,7 @@ export function DuzenleSekmesi({ satir, duzenle, gunluk }: {
   const eskiNot = String(d.not ?? '')
   const yeniNot = girdiler.not ?? eskiNot
   const ezilen = sonradanDegisen(d, kayitlar.map(([, k]) => k))
+  const gtipOnerisi = sablonGtipOnerisi(d)
 
   return (
     <>
@@ -138,6 +140,16 @@ export function DuzenleSekmesi({ satir, duzenle, gunluk }: {
           ))}
         </div>
       </Bolum>
+
+      {gtipOnerisi && (
+        <Bolum baslik="TSE şablon GTİP">
+          <p className="mb-2">Şablonda <b>{yaz(degerOku(d, SABLON_GTIP))}</b>, asıl GTİP <b>{String(d.gtip)}</b>.</p>
+          <Button type="button" size="sm" variant="outline" disabled={mesgul}
+            onClick={() => iste('TSE şablon GTİP', { [SABLON_GTIP]: gtipOnerisi }, yaz(degerOku(d, SABLON_GTIP)), gtipOnerisi)}>
+            Şablonu asıl GTİP ile eşitle
+          </Button>
+        </Bolum>
+      )}
 
       <Bolum baslik="Evrak rozetleri (dokununca tamam / eksik)">
         <div className="flex flex-wrap gap-2">

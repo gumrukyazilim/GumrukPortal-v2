@@ -75,6 +75,35 @@ await sina('tek alan; decl ve firma kopyası; başka hiçbir şey değişmez', a
   assert.equal(d.veri._meta.device, 'v2-web')
   assert.equal(gunluk(d)[0][1].durum, 'tamam')
 })
+const G = m.SABLON_GTIP
+const gtipli = () => {
+  const v = veri()
+  for (const a of [v.decl[1], v.firm['F A'][1]]) Object.assign(a, { gtip: '8703.50.00.00.00', tseSablon: { 'tse-gtipNo': '8703.33.19.00.00', 'tse-marka': 'X' } })
+  return v
+}
+const esitle = { [G]: '8703.50.00.00.00' }
+const gorulenGtip = { [G]: '8703.33.19.00.00' }
+await sina('şablon GTİP: yalnız o alan (iki kopyada) değişir; günlük ve geri alma', async () => {
+  const d = sahte(gtipli())
+  await m.degistir(d, ist(esitle, gorulenGtip), kim())
+  const beklenen = gtipli()
+  beklenen.decl[1].tseSablon['tse-gtipNo'] = beklenen.firm['F A'][1].tseSablon['tse-gtipNo'] = '8703.50.00.00.00'
+  assert.deepEqual(d.veri.decl, beklenen.decl)
+  assert.deepEqual(d.veri.firm, beklenen.firm)
+  assert.deepEqual(d.veri.kiymet, beklenen.kiymet)
+  assert.deepEqual(gunluk(d)[0][1].degisen, [{ yol: G, eski: '8703.33.19.00.00', yeni: '8703.50.00.00.00' }])
+  await m.geriAl(d, gunluk(d)[0][0], kim())
+  assert.deepEqual(d.veri.decl, gtipli().decl)
+  assert.deepEqual(d.veri.firm, gtipli().firm)
+})
+await sina('şablon GTİP: asıl GTİP dışında değer ve asıl GTİP alanı yazılamaz', async () => {
+  const d = sahte(gtipli())
+  await assert.rejects(m.degistir(d, ist({ [G]: '8703.80.10.00.00' }, gorulenGtip), kim()), /eşitlenebilir/)
+  await assert.rejects(m.degistir(d, ist({ ...esitle, not: 'x' }, { ...gorulenGtip, not: 'kalır' }), kim()), /eşitlenebilir/)
+  await assert.rejects(m.degistir(d, ist({ gtip: '8703.33.19.00.00' }, { gtip: '8703.50.00.00.00' }), kim()), /değiştirilemez/)
+  assert.deepEqual(d.veri.decl, gtipli().decl)
+  assert.equal(gunluk(d).length, 0)
+})
 await sina('araya yeni araç girerse yanlış araca yazılmaz', async () => {
   const d = sahte(veri())
   d.araya = () => d.veri.decl.unshift({ sasi: 'TEST0000000000009' })

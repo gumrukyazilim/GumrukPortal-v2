@@ -14,6 +14,18 @@ export const TARIH_ALANLARI = {
 
 export const NOT_SINIRI = 1000
 
+/** TSE şablonundaki GTİP. Serbest yazılmaz; yalnız aracın asıl GTİP'i ile eşitlenir. */
+export const SABLON_GTIP = 'tseSablon/tse-gtipNo'
+
+/** Şablon GTİP'i asıl GTİP'ten farklıysa yazılacak değer, değilse null. */
+export function sablonGtipOnerisi(kayit: unknown): string | null {
+  const rakam = (yol: string) => String(degerOku(kayit, yol) ?? '').replace(/\D/g, '')
+  const asil = rakam('gtip')
+  const sablon = rakam(SABLON_GTIP)
+  if (asil.length !== 12 || !sablon || sablon === asil) return null
+  return asil.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$1.$2.$3.$4.$5')
+}
+
 const ROZETLER = ['ATR', 'COO', 'COC', 'ART44', 'ONAY', 'IMEI', 'EORI', 'T_ID', 'N_FATURA']
 
 /** `null` = alan kayıtta yok. Geri alınca alan yine yok olur. */
@@ -79,13 +91,14 @@ function tarihUygun(v: Deger): boolean {
 function yeniUygun(yol: string, v: Deger): boolean {
   if (yol === 'not') return typeof v === 'string' && v.length <= NOT_SINIRI
   if (yol in TARIH_ALANLARI) return tarihUygun(v)
+  if (yol === SABLON_GTIP) return typeof v === 'string' // değer yaz() içinde asıl GTİP ile sınanır
   if (yol === 'evrakler/TSE') return v === 0 || v === 1 || v === 2
   const m = yol.match(/^evrakler(?:Manuel)?\/(\w+)$/)
   return !!m && ROZETLER.includes(m[1]) && typeof v === 'boolean'
 }
 
 export const yolIzinli = (yol: string) =>
-  yol in TARIH_ALANLARI || yol === 'not' || yol === 'evrakler/TSE' ||
+  yol in TARIH_ALANLARI || yol === 'not' || yol === 'evrakler/TSE' || yol === SABLON_GTIP ||
   ROZETLER.some((r) => yol === `evrakler/${r}` || yol === `evraklerManuel/${r}`)
 
 type Kayit = Record<string, unknown>
@@ -162,6 +175,9 @@ async function yaz(depo: Depo, istek: Istek, { kim, simdi, kayitNo }: Kim, geri?
   const degisti = 'Kayıt bu arada değişmiş; hiçbir şey yazılmadı. Güncel değeri görüp tekrar deneyin.'
   if (!gorulenUyuyor(kayit)) throw new Error(degisti)
   if (yollar.every((y) => degerOku(kayit, y) === istek.yeni[y])) return
+  if (!geri && yollar.includes(SABLON_GTIP) && (yollar.length !== 1 || istek.yeni[SABLON_GTIP] !== sablonGtipOnerisi(kayit))) {
+    throw new Error("TSE şablon GTİP'i yalnız aracın asıl GTİP'i ile eşitlenebilir.")
+  }
 
   const kopyalar = await kopyalariBul(depo, anahtar, yollar)
   const kopyaDegerleri = (k: (typeof kopyalar)[number]): Degerler => {
@@ -250,6 +266,7 @@ export function alanAdi(yol: string): string {
   if (yol === 'not') return 'Not'
   if (yol === 'evrak') return 'Evrak durumu'
   if (yol === 'tseHazirlik') return 'TSE hazırlık onayı'
+  if (yol === SABLON_GTIP) return 'TSE şablon GTİP'
   return (TARIH_ALANLARI as Record<string, string>)[yol] ?? yol.replace('evrakler/', 'Evrak ')
 }
 
