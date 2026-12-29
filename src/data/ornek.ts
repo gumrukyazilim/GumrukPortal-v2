@@ -132,7 +132,9 @@ export function ornekKiymet(araclar: Arac[]): KiymetKaydi[] {
     kiymet: d.kiymet ?? '',
     durum: i % 9 === 4 ? 'K.VERMEDİ' : i % 9 === 7 ? 'K.YOK' : d.evrak === 'Kapalı' ? 'KAPALI - İşlem Tamam' : 'Açık',
   }))
-  return [...liste, { marka: 'BMW', model: '320I', yil: 2024, renk: 'GRİ', sasi: 'WBATEST1999999001', tarih: '05.01.2025', fatura: '31.500', kiymet: '0', durum: 'Mahrece iade' }]
+  return [...liste, { marka: 'BMW', model: '320I', yil: 2024, renk: 'GRİ', sasi: 'WBATEST1999999001', tarih: '05.01.2025', fatura: '31.500', kiymet: '0', durum: 'Mahrece iade' },
+    // Kayıt temizliği denenebilsin: eksik haneli şasi.
+    { marka: 'BMW', model: '320I', yil: 2024, renk: 'GRİ', sasi: 'WBATEST19999990', tarih: '05..01.2025', fatura: '31.500', kiymet: '0', durum: 'Açık' }]
 }
 
 export function ornekGelecek(bugun: Date, araclar: Arac[]): GelecekArac[] {

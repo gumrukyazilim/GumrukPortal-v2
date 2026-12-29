@@ -27,6 +27,8 @@ export interface Depo {
   islem(yol: string, fn: (mevcut: unknown) => unknown): Promise<boolean>
   /** Cari kart listesi için koşullu yazma; liste boşalsa da yazıldıysa true. */
   listeIslem(yol: string, fn: (mevcut: unknown) => unknown): Promise<boolean>
+  /** Kıymet listesinin tamamı üzerinde koşullu yazma; yalnız `kiymetFarkiUygun` farkları geçer. */
+  kiymetIslem(fn: (mevcut: unknown) => unknown): Promise<boolean>
   guncelle(yama: Record<string, unknown>): Promise<void>
 }
 
@@ -44,6 +46,11 @@ export interface DegisiklikKaydi {
   degisen: { yol: string; eski?: Deger; yeni?: Deger }[]
   kopyalar?: Kopya[]
   geriAlinan?: string
+  /** Kıymet listesi temizliği: geri almak için satırların tam hali. */
+  kiymet?: {
+    sil?: { satir: Record<string, unknown>; sira: number }
+    degistir?: { eski: Record<string, unknown>; yeni: Record<string, unknown> }
+  }
 }
 
 export interface Etiket {
@@ -54,7 +61,7 @@ export interface Etiket {
 
 export const sasiAnahtari = (s: unknown) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
-/** Depoya yazılabilecek yerler. Listenin tamamı (decl, firm, kiymet) hiçbir zaman yazılmaz. */
+/** Depoya yazılabilecek yerler. Araç listelerinin tamamı hiçbir zaman yazılmaz (kıymet temizliği: kiymetIslem). */
 export const kayitYoluUygun = (yol: string) => /^(decl\/\d+|kiymet\/\d+|firm\/[^/.#$[\]]+\/\d+)$/.test(yol)
 export const yamaYoluUygun = (yol: string) => /^(_meta|v2Kayit\/[\w-]+(\/durum)?|v2CariKayit\/[\w-]+(\/durum)?|v2Etiket\/[A-Z0-9]+|v2TseHazirlik\/[A-Z0-9]+)$/.test(yol)
 
@@ -218,6 +225,7 @@ export function sonradanDegisen(kayit: unknown, gunluk: DegisiklikKaydi[]): stri
   const sade = (v: Deger | undefined) => (v === '' || v === undefined ? null : v)
   const son = new Map<string, { eski: Deger; yeni: Deger }>()
   for (const k of [...gunluk].sort((a, b) => b.t - a.t)) {
+    if (k.kiymet) continue
     if (k.geriAlinan) {
       // v2'den geri alma bilinçlidir: o alanlarda daha eski kayıtlara bakılmaz.
       for (const x of k.degisen) if (!son.has(x.yol)) son.set(x.yol, { eski: null, yeni: null })

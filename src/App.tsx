@@ -9,6 +9,7 @@ import { FirmaSecimi } from '@/components/firma-secimi'
 import { GelecekAraclar } from '@/components/gelecek-araclar'
 import { Giris } from '@/components/giris'
 import { KiymetListesi } from '@/components/kiymet-listesi'
+import { KiymetTemizligi } from '@/components/kiymet-temizligi'
 import { Gunluk } from '@/components/gunluk'
 import { KomutPaleti } from '@/components/komut-paleti'
 import { KpiKartlari } from '@/components/kpi-kartlari'
@@ -206,6 +207,9 @@ export default function App() {
               <p className="mt-1 text-sm text-muted-foreground">{veri.mesaj}</p>
               <Button asChild variant="outline" className="mt-4"><a href={PORTAL_URL}>Mevcut portala dön</a></Button>
             </div>
+          )}
+          {veri.tur === 'hazir' && sayfa.id === 'kiymet' && veri.yonetici && duzenle && veri.kiymet && (
+            <KiymetTemizligi kayitlar={veri.kiymet} duzenle={duzenle} />
           )}
           {veri.tur === 'hazir' && sayfa.id === 'kiymet' && (veri.kiymet ? (
             <KiymetListesi

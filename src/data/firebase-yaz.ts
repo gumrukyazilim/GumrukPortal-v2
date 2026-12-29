@@ -4,6 +4,7 @@
 import { get, ref, runTransaction, update } from 'firebase/database'
 import { cariYoluUygun, listeFarkiUygun } from '@/lib/cari-yaz'
 import { kayitYoluUygun, yamaYoluUygun, type Depo } from '@/lib/duzenle'
+import { kiymetFarkiUygun } from '@/lib/kiymet-temizlik'
 import { auth, db } from './firebase-oku'
 
 /** Yalnız onaylı yönetici. Sunucu kuralları da aynısını ister. */
@@ -28,6 +29,19 @@ export async function yaziciAc(kok: string): Promise<{ depo: Depo; kim: string }
         const yeni = fn(mevcut)
         yazilacak = yeni !== null && yeni !== undefined
         if (yazilacak && !listeFarkiUygun(mevcut, yeni)) {
+          yazilacak = false
+          return undefined
+        }
+        return yeni
+      }, { applyLocally: false })
+      return sonuc.committed && yazilacak
+    },
+    kiymetIslem: async (fn) => {
+      let yazilacak = false
+      const sonuc = await runTransaction(ref(db, `${kok}/kiymet`), (mevcut: unknown) => {
+        const yeni = fn(mevcut)
+        yazilacak = yeni !== null && yeni !== undefined
+        if (yazilacak && !kiymetFarkiUygun(mevcut, yeni)) {
           yazilacak = false
           return undefined
         }
