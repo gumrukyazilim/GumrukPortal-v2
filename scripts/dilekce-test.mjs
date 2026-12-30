@@ -56,4 +56,5 @@ assert.doesNotMatch(JSON.stringify(kayit), /undefined|null/)
 assert.match(g.degisiklikYazisi(kayit), /^Toplu süre dilekçesi: ÖRNEK · 2 araç · YEŞİLKÖY.*WBATEST000001, W1NTEST000002$/)
 assert.deepEqual(d.sonradanDegisen({}, [kayit]), [])
 
+assert.match(m.topluSureMetni([a], { makam: 'Muratbey Gümrük Müdürlüğü', imza: '', bugun: new Date(2026, 11, 31) }), /\nMURATBEY GÜMRÜK MÜDÜRLÜĞÜNE\n/)
 console.log('Toplu dilekçe testleri geçti.')

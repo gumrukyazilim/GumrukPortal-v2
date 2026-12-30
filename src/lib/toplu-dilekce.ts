@@ -68,7 +68,7 @@ const gun = (v: unknown) => {
 
 export function topluSureMetni(secili: AracSatiri[], { makam, imza, bugun }: { makam: string; imza: string; bugun: Date }): string {
   const firma = benzersiz(secili.map((s) => s.arac.firma || BOS)).join(', ') || BOS
-  const hitap = makam.trim().replace(/(MÜDÜRLÜĞÜ)$/, '$1NE') || BOS
+  const hitap = sade(makam.trim()).replace(/(MÜDÜRLÜĞÜ)$/, '$1NE') || BOS
   const liste = secili.map(({ arac: d }, i) => [
     `${i + 1}. Şasi No: ${yazi(d.sasi)} · Marka / Model: ${yazi([d.marka, d.model].filter(Boolean).join(' '))}`,
     `   Özet Beyan (MRN) No: ${yazi(d.ozetBeyan)}${d.mrnNo ? ` · T2 MRN: ${d.mrnNo}` : ''} · Beyanname No: ${yazi(d.beyanname)}`,
