@@ -290,7 +290,7 @@ function EvrakSekmesi({ satir, duzenle }: SekmeProps) {
       </Bolum>
 
       <Bolum baslik={`Taranmış evraklar${dosyalar.length ? ` (${dosyalar.length})` : ''}`}>
-        <EvrakGalerisi dosyalar={dosyalar} />
+        <EvrakGalerisi dosyalar={dosyalar} sasi={d.sasi} />
         {duzenle && (dosyalar.length > 0 || kaldirilan.length > 0) && (
           <EvrakDuzeni key={satir.id} sasi={String(d.sasi ?? '')} arac={d} dosyalar={dosyalar} kaldirilan={kaldirilan} duzenle={duzenle} />
         )}

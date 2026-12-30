@@ -5,23 +5,23 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import type { Duzenle } from '@/data/kaynak'
 import { degerOku, degistir, EVRAK_SIRA, sasiAnahtari, type Degerler } from '@/lib/duzenle'
 import { tarihYaz } from '@/lib/bicim'
-import type { EvrakDosyasi } from '@/lib/evrak-dosyalari'
+import { kisaAd, kodu, type EvrakDosyasi } from '@/lib/evrak-dosyalari'
 import type { Arac } from '@/lib/tipler'
 import { Onizleme } from './evrak-galerisi'
 
-const gunlukAdi = (x: EvrakDosyasi) => `${x.ad} (…${x.id.slice(-6)})`
+const gunlukAdi = (x: EvrakDosyasi) => (x.adsiz ? x.ad : `${x.ad} (${kodu(x.id)})`)
 
 const altBilgi = (x: EvrakDosyasi) =>
-  [x.zaman && `tarama ${tarihYaz(new Date(x.zaman))}`, `…${x.id.slice(-6)}`].filter(Boolean).join(' · ')
+  [x.zaman && `tarama ${tarihYaz(new Date(x.zaman))}`, !x.adsiz && kodu(x.id)].filter(Boolean).join(' · ')
 
-function Satir({ x, children }: { x: EvrakDosyasi; children: React.ReactNode }) {
+function Satir({ x, sasi, children }: { x: EvrakDosyasi; sasi: string; children: React.ReactNode }) {
   return (
     <li className="flex items-center gap-2 py-1.5">
-      <span className="h-12 w-9 shrink-0 overflow-hidden rounded border bg-muted [&>span]:min-h-0 [&>span]:text-[0px]">
-        <Onizleme id={x.id} en={100} ad="" className="size-full object-cover object-top" />
+      <span className="h-12 w-12 shrink-0 overflow-hidden rounded border bg-muted">
+        <Onizleme dosya={x} en={100} ad="" className="size-full object-cover object-top" />
       </span>
       <a href={`https://drive.google.com/file/d/${x.id}/view`} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 underline-offset-4 hover:underline">
-        <span className="block truncate text-sm" title={x.ad}>{x.ad}</span>
+        <span className="line-clamp-2 text-sm break-all" title={x.ad}>{kisaAd(x.ad, sasi)}</span>
         <span className="block text-[11px] text-muted-foreground tabular-nums">{altBilgi(x)}</span>
       </a>
       {children}
@@ -84,7 +84,7 @@ export function EvrakDuzeni({ sasi, arac, dosyalar, kaldirilan, duzenle }: {
           {mesaj && <p role="status" className={mesaj.hata ? 'mt-2 text-red-700 dark:text-red-300' : 'mt-2'}>{mesaj.metin}</p>}
           <ul className="mt-2 divide-y">
             {liste.map((x, i) => (
-              <Satir key={x.id} x={x}>
+              <Satir key={x.id} x={x} sasi={sasi}>
                 <Button type="button" variant="outline" size="icon-sm" aria-label={`${x.ad} yukarı`} disabled={i === 0 || mesgul} onClick={() => tasi(i, -1)}><ArrowUp /></Button>
                 <Button type="button" variant="outline" size="icon-sm" aria-label={`${x.ad} aşağı`} disabled={i === liste.length - 1 || mesgul} onClick={() => tasi(i, 1)}><ArrowDown /></Button>
                 <Button type="button" variant="outline" size="icon-sm" aria-label={`${x.ad} sil`} disabled={mesgul} onClick={() => setSilinecek(x)}><Trash2 /></Button>
@@ -104,7 +104,7 @@ export function EvrakDuzeni({ sasi, arac, dosyalar, kaldirilan, duzenle }: {
               <p className="mt-3 text-xs font-medium text-muted-foreground">Listeden kaldırılanlar ({kaldirilan.length})</p>
               <ul className="divide-y">
                 {kaldirilan.map((x) => (
-                  <Satir key={x.id} x={x}>
+                  <Satir key={x.id} x={x} sasi={sasi}>
                     <Button type="button" variant="ghost" size="sm" disabled={mesgul} onClick={() => void yaz({ [`evrakGizli/${x.id}`]: null }, gunlukAdi(x))}>
                       <RotateCcw /> Geri getir
                     </Button>

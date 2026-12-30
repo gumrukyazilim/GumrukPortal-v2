@@ -1,18 +1,21 @@
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight, ExternalLink, FileText } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import type { EvrakDosyasi } from '@/lib/evrak-dosyalari'
+import { kisaAd, kodu, turRozeti, type EvrakDosyasi } from '@/lib/evrak-dosyalari'
 
 const ILK = 9
 
 /** Drive'ın hazır önizlemesi. Dosya herkese açılmaz: yalnızca Google hesabının yetkisi varsa görünür. */
-export function Onizleme({ id, en, ad, className }: { id: string; en: number; ad: string; className?: string }) {
+export function Onizleme({ dosya, en, ad, className }: { dosya: EvrakDosyasi; en: number; ad: string; className?: string }) {
+  const { id } = dosya
   const [hata, setHata] = useState(false)
   if (hata) {
+    // Önizleme Google oturumu ister; telefonda çoğu zaman gelmez.
     return (
-      <span className="grid size-full min-h-24 place-content-center justify-items-center gap-1 p-2 text-center text-[11px] text-muted-foreground">
-        <FileText className="size-5" aria-hidden /> Önizleme yok
+      <span className="grid size-full place-content-center justify-items-center gap-1 overflow-hidden text-center text-muted-foreground">
+        <span className="max-w-full truncate rounded border px-1 text-[10px] font-medium uppercase">{turRozeti(dosya)}</span>
+        <span className="text-[9px] tabular-nums">{kodu(id)}</span>
       </span>
     )
   }
@@ -29,7 +32,7 @@ export function Onizleme({ id, en, ad, className }: { id: string; en: number; ad
 }
 
 /** Küçük önizlemeler; tıklanınca büyür, ok tuşlarıyla gezilir. */
-export function EvrakGalerisi({ dosyalar }: { dosyalar: EvrakDosyasi[] }) {
+export function EvrakGalerisi({ dosyalar, sasi }: { dosyalar: EvrakDosyasi[]; sasi?: string }) {
   const [tumu, setTumu] = useState(false)
   const [sira, setSira] = useState(0)
   const [acik, setAcik] = useState(false)
@@ -52,9 +55,9 @@ export function EvrakGalerisi({ dosyalar }: { dosyalar: EvrakDosyasi[] }) {
               }}
               className="block aspect-3/4 w-full cursor-zoom-in overflow-hidden rounded-lg border bg-muted outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Onizleme id={x.id} en={300} ad="" className="size-full object-cover object-top" />
+              <Onizleme dosya={x} en={300} ad="" className="size-full object-cover object-top" />
             </button>
-            <p className="mt-1 truncate text-[11px] text-muted-foreground">{x.ad}</p>
+            <p className="mt-1 line-clamp-2 text-[11px] break-all text-muted-foreground">{kisaAd(x.ad, sasi)}</p>
           </li>
         ))}
       </ul>
@@ -77,7 +80,7 @@ export function EvrakGalerisi({ dosyalar }: { dosyalar: EvrakDosyasi[] }) {
             <DialogDescription className="text-xs">{sira + 1} / {dosyalar.length} · yalnızca ilk sayfa görünür</DialogDescription>
           </div>
           <div className="grid min-h-0 flex-1 place-items-center overflow-auto rounded-lg bg-muted">
-            {secili && <Onizleme key={secili.id} id={secili.id} en={1600} ad={secili.ad} className="max-h-full max-w-full object-contain" />}
+            {secili && <Onizleme key={secili.id} dosya={secili} en={1600} ad={secili.ad} className="max-h-full max-w-full object-contain" />}
           </div>
           {secili && (
             <div className="flex items-center justify-between gap-2">

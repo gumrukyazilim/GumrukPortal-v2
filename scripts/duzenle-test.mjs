@@ -358,3 +358,33 @@ console.log(`Cari ve günlük kuralları: ${sayi} durum geçti.`)
   assert.equal(depo.veri.decl[0].evrakGizli?.[A], undefined)
   console.log('Evrak listesi kuralları: kaldırma, sıralama, çakışma ve geri alma geçti.')
 }
+
+// Evrak adları: kayıtlı ad, okunan alanın kaynağı, kimlik kodu; kaldırma ve sıralama adı değiştirmez.
+{
+  const p = await rolldown({ input: fileURLToPath(new URL('../src/lib/evrak-dosyalari.ts', import.meta.url)) })
+  const h = new URL('../node_modules/.tmp/evrak-dosyalari.mjs', import.meta.url)
+  writeFileSync(h, (await p.generate({ format: 'esm' })).output[0].code)
+  const e = await import(h.href)
+  const [A, B, C, D] = ['A', 'B', 'C', 'D'].map((x) => x.repeat(27) + 'x' + x.repeat(5))
+  const sasi = 'TEST0000000000009'
+  const kaynak = (dosyaId, ad) => ({ deger: '1', kaynak: { dosyaId, ad } })
+  const kayit = {
+    sasi,
+    taranmisEvraklar: { [A]: '4', [B]: '3', [C]: '2', [D]: '1' },
+    evrakAjani: { [A]: { ad: `${sasi}_CoC.pdf`, tur: 'COC' } },
+    evrakAlanlari: { T2: { mrn: kaynak(B, 'T2 belgesi.pdf'), no: kaynak(A, 'başka.pdf') }, fatura: { no: kaynak(C, 'OCR önerisi kabul'), tutar: kaynak(D, 'Elle giriş') } },
+  }
+  const adlar = (k) => Object.fromEntries(Object.values(e.evrakListesi(k)).flat().map((x) => [x.id, x.ad]))
+  const beklenen = { [A]: `${sasi}_CoC.pdf`, [B]: 'T2 belgesi.pdf', [C]: e.kodu(C), [D]: e.kodu(D) }
+  assert.deepEqual(adlar(kayit), beklenen)
+  const degismis = { ...kayit, evrakSira: [D, C, B, A].join(','), evrakGizli: { [C]: true } }
+  assert.deepEqual(adlar(degismis), beklenen)
+  assert.deepEqual(e.evrakListesi(degismis).gorunen.map((x) => x.id), [D, B, A])
+  assert.deepEqual(e.evrakListesi(degismis).kaldirilan.map((x) => [x.ad, x.adsiz]), [[e.kodu(C), true]])
+  assert.equal(e.kisaAd(beklenen[A], sasi), 'CoC.pdf')
+  assert.equal(e.kisaAd(`${sasi}.pdf`, sasi), `${sasi}.pdf`)
+  assert.equal(e.kisaAd('T2 belgesi.pdf', sasi), 'T2 belgesi.pdf')
+  const roz = Object.fromEntries(e.evrakListesi(kayit).gorunen.map((x) => [x.id, e.turRozeti(x)]))
+  assert.deepEqual(roz, { [A]: 'PDF', [B]: 'PDF', [C]: 'Dosya', [D]: 'Dosya' })
+  console.log('Evrak adı kuralları: ad kaynakları, kod, rozet, kaldırma ve sıralama geçti.')
+}
