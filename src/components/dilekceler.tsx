@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import type { Duzenle } from '@/data/kaynak'
 import type { AracSatiri } from '@/lib/arac'
 import { eslesir, sasiTemizle, tarihGoster } from '@/lib/bicim'
 import { aracAramaMetni } from '@/lib/sabitler'
@@ -12,6 +13,7 @@ import { PortalBaglantisi } from './portal-baglantisi'
 import { DurumRozeti } from './rozet'
 import { SasiNo } from './sasi-no'
 import { SayfaBasligi } from './sayfa-basligi'
+import { TopluDilekce } from './toplu-dilekce'
 
 const aracAdi = (s: AracSatiri) => [s.arac.marka, s.arac.model].filter(Boolean).join(' ') || 'Araç bilgisi yok'
 
@@ -23,11 +25,13 @@ const SUTUNLAR: Sutun<AracSatiri>[] = [
   { id: 'durum', baslik: 'Durum', hucre: (s) => <DurumRozeti satir={s} /> },
 ]
 
-export function Dilekceler({ araclar, firmaMeta, bugun }: {
+export function Dilekceler({ araclar, firmaMeta, bugun, duzenle }: {
   araclar: AracSatiri[]
   firmaMeta: Record<string, FirmaMeta> | null
   bugun: Date
+  duzenle: Duzenle | null
 }) {
+  const [toplu, setToplu] = useState(false)
   const [arama, setArama] = useState('')
   const [seciliId, setSeciliId] = useState<string | null>(null)
   const secili = araclar.find((s) => s.id === seciliId)
@@ -35,10 +39,18 @@ export function Dilekceler({ araclar, firmaMeta, bugun }: {
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <SayfaBasligi baslik="Dilekçeler" alt="Araç seçin, şablonu doldurun, metni kopyalayın · hiçbir şey kaydedilmez">
-        <PortalBaglantisi sasi={secili?.arac.sasi} />
+      <SayfaBasligi baslik="Dilekçeler" alt={toplu
+        ? 'Araçları işaretleyin, tek süre dilekçesi oluşturun · araç kayıtları değişmez'
+        : 'Araç seçin, şablonu doldurun, metni kopyalayın · hiçbir şey kaydedilmez'}>
+        <PortalBaglantisi sasi={toplu ? undefined : secili?.arac.sasi} />
       </SayfaBasligi>
-      {secili ? (
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" variant={toplu ? 'outline' : 'default'} aria-pressed={!toplu} onClick={() => setToplu(false)}>Tek araç</Button>
+        <Button type="button" size="sm" variant={toplu ? 'default' : 'outline'} aria-pressed={toplu} onClick={() => setToplu(true)}>Toplu süre dilekçesi</Button>
+      </div>
+      {toplu ? (
+        <TopluDilekce araclar={araclar} bugun={bugun} duzenle={duzenle} />
+      ) : secili ? (
         <section className="min-w-0 max-w-3xl rounded-xl border bg-card text-sm">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b p-3">
             <Button type="button" variant="ghost" size="sm" onClick={() => setSeciliId(null)}><ArrowLeft /> Başka araç seç</Button>

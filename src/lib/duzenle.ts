@@ -263,7 +263,7 @@ export function sonradanDegisen(kayit: unknown, gunluk: DegisiklikKaydi[]): stri
     }
     if (k.durum !== 'tamam' && k.durum !== 'eksik') continue
     for (const x of k.degisen) {
-      if (x.yol !== 'ihtilaf' && x.yol !== 'tseHazirlik' && !x.yol.startsWith('evraklerManuel/') && !son.has(x.yol)) {
+      if (x.yol !== 'ihtilaf' && x.yol !== 'tseHazirlik' && x.yol !== 'topluDilekce' && !x.yol.startsWith('evraklerManuel/') && !son.has(x.yol)) {
         son.set(x.yol, { eski: sade(x.eski), yeni: sade(x.yeni) })
       }
     }

@@ -53,8 +53,8 @@ export function Gunluk({ gunluk, cariGunluk, duzenle }: {
   const cari = gunlukDurumlari(cariGunluk)
   const satirlar: Satir[] = [
     ...Object.entries(gunluk).map(([id, k]): Satir => ({
-      id, t: k.t, kim: k.kim, konu: `${k.arsiv ? `Firma arşivi ${k.arsiv.firma} ·` : k.kiymet ? 'Kıymet' : 'Araç'} ${k.sasi}`, yazi: degisiklikYazisi(k), durum: arac[id],
-      geriAl: geriAlinabilir(k, arac[id]) && k.degisen[0]?.yol !== 'ihtilaf' ? 'arac' : null,
+      id, t: k.t, kim: k.kim, konu: k.degisen[0]?.yol === 'topluDilekce' ? 'Dilekçe' : `${k.arsiv ? `Firma arşivi ${k.arsiv.firma} ·` : k.kiymet ? 'Kıymet' : 'Araç'} ${k.sasi}`, yazi: degisiklikYazisi(k), durum: arac[id],
+      geriAl: geriAlinabilir(k, arac[id]) && !['ihtilaf', 'topluDilekce'].includes(k.degisen[0]?.yol ?? '') ? 'arac' : null,
       kiymet: !!k.kiymet,
       arsiv: !!k.arsiv,
       ...(k.degisen[0]?.yol === 'tseHazirlik' ? { hazirlik: k.sasi } : {}),

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/kontrol-test.mjs && node scripts/duzenle-test.mjs && node scripts/tse-test.mjs && node scripts/kiymet-test.mjs && node scripts/arsiv-test.mjs && node scripts/odemesiz-test.mjs && node scripts/kontrol.mjs && tsc -b && vite build",
+    "build": "node scripts/kontrol-test.mjs && node scripts/duzenle-test.mjs && node scripts/dilekce-test.mjs && node scripts/tse-test.mjs && node scripts/kiymet-test.mjs && node scripts/arsiv-test.mjs && node scripts/odemesiz-test.mjs && node scripts/kontrol.mjs && tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
     "karsilastir": "node scripts/portalla-karsilastir.mjs"

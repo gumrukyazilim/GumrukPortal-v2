@@ -236,7 +236,7 @@ export default function App() {
             <OzetBeyan araclar={satirlar} bugun={bugun} secim={ozetSecim} onSecim={setOzetSecim} onArac={aracAc} />
           )}
           {veri.tur === 'hazir' && sayfa.id === 'dilekce' && veri.yonetici && (
-            <Dilekceler araclar={satirlar} firmaMeta={veri.firmaMeta} bugun={bugun} />
+            <Dilekceler araclar={satirlar} firmaMeta={veri.firmaMeta} bugun={bugun} duzenle={duzenle} />
           )}
           {veri.tur === 'hazir' && sayfa.id === 'tse' && veri.yonetici && (
             <TsePaket araclar={satirlar} hazirliklar={hazirliklar} onArac={tseAc} />

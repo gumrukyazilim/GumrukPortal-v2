@@ -38,7 +38,7 @@ export function ornekAraclar(bugun: Date): Arac[] {
       // Gerçek kayıtlardaki gibi karışık biçim: kimi sayı, kimi "78.500" metni.
       fatura: i % 2 ? fatura : sayiTR(fatura),
       teslim: i % 6 === 0 ? 'EXW' : 'CIF',
-      ozetBeyan: i % 5 === 3 ? '' : `ORNEKOB${1000 + Math.floor(i / 3)}`,
+      ozetBeyan: i % 5 === 3 ? '' : `26${Math.floor(i / 3) % 4 === 1 ? '341300' : '342400'}IM${900_000 + Math.floor(i / 3)}`,
       gonderici: 'ÖRNEK AUTOHAUS GMBH',
       gtip: wmi === 'WAU' ? '870380109000' : '870323199000',
       yakitTuru: wmi === 'WAU' ? 'Elektrikli' : 'Benzin',
