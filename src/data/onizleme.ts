@@ -2,7 +2,7 @@
 // Betik, portal girişini ve dosyanın arşiv klasöründe olduğunu denetler; yalnız okur.
 
 /** Betik yayınlanınca "Web uygulaması" adresi buraya yazılır. */
-const ONIZLEME_URL = 'https://script.google.com/macros/s/BETIK_ADRESI_BEKLENIYOR/exec'
+const ONIZLEME_URL = 'https://script.google.com/macros/s/AKfycbx09UTr3I2-EVvL8EvBQC7S7opR8U3EGPl8K-OzYMH8L5WNZpZdSebGx0nwL5IvOr7QGg/exec'
 const HAZIR = !ONIZLEME_URL.includes('BEKLENIYOR')
 /** Aynı anda en çok bu kadar istek; Apps Script'i boğmasın. */
 const SINIR = 4

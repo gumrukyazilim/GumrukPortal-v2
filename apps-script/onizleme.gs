@@ -57,3 +57,7 @@ function kucukResim(dosya, en) {
   if (r.getResponseCode() === 200 && /^image\//.test(r.getBlob().getContentType())) return r.getBlob()
   return dosya.getThumbnail() // daha küçük, ama her zaman yetkili
 }
+
+function cevap(nesne) {
+  return ContentService.createTextOutput(JSON.stringify(nesne)).setMimeType(ContentService.MimeType.JSON)
+}
