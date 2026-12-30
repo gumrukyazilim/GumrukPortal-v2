@@ -7,7 +7,7 @@ import type { EvrakDosyasi } from '@/lib/evrak-dosyalari'
 const ILK = 9
 
 /** Drive'ın hazır önizlemesi. Dosya herkese açılmaz: yalnızca Google hesabının yetkisi varsa görünür. */
-function Onizleme({ id, en, ad, className }: { id: string; en: number; ad: string; className?: string }) {
+export function Onizleme({ id, en, ad, className }: { id: string; en: number; ad: string; className?: string }) {
   const [hata, setHata] = useState(false)
   if (hata) {
     return (

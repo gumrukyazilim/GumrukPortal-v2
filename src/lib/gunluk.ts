@@ -1,4 +1,4 @@
-import { alanAdi, type DegisiklikKaydi } from './duzenle'
+import { alanAdi, EVRAK_SIRA, type DegisiklikKaydi } from './duzenle'
 
 export type GunlukDurumu = 'gecerli' | 'geriAlindi' | 'geriAlma' | 'yazilmadi' | 'yarim'
 
@@ -34,5 +34,7 @@ export const degisiklikYazisi = (k: DegisiklikKaydi) => k.degisen
   .filter((x) => !x.yol.startsWith('evraklerManuel/'))
   .map((x) => x.yol === 'kiymetSatiri' ? `Kıymet satırı: ${x.eski} → ${x.yeni}` : x.yol === 'ihtilaf' || x.yol === 'tseHazirlik'
     ? `${alanAdi(x.yol)}: ${x.eski ? 'var' : 'yok'} → ${x.yeni ? 'var' : 'yok'}`
+    : x.yol === EVRAK_SIRA ? `${alanAdi(x.yol)} değişti`
+    : x.yol.startsWith('evrakGizli/') ? `${alanAdi(x.yol)}: ${k.aciklama ?? 'dosya'} ${x.yeni ? 'kaldırıldı' : 'geri getirildi'}`
     : `${alanAdi(x.yol)}: ${yaz(x.eski)} → ${yaz(x.yeni)}`)
   .join(' · ')

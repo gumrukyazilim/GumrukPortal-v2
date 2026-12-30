@@ -335,3 +335,26 @@ await sina('günlükte yazılmayan geri alma sayılmaz', async () => {
   assert.deepEqual(durumlar, { a: 'gecerli', b: 'yazilmadi' })
 })
 console.log(`Cari ve günlük kuralları: ${sayi} durum geçti.`)
+
+// Evrak listesi: kaldırma ve sıralama.
+{
+  const A = 'A'.repeat(33), B = 'B'.repeat(33)
+  const kayit = { sasi: 'TEST0000000000009', taranmisEvraklar: { [A]: '1', [B]: '2' } }
+  const depo = sahte({ decl: [kopya(kayit)], firm: { 'F A': [kopya(kayit)] } })
+  const kim = (n) => ({ kim: 't', simdi: n, kayitNo: `e${n}` })
+  const yol = `evrakGizli/${A}`
+  await m.degistir(depo, { sasi: kayit.sasi, yeni: { [yol]: true }, gorulen: { [yol]: null }, aciklama: 'Evrak 1' }, kim(1))
+  await m.degistir(depo, { sasi: kayit.sasi, yeni: { evrakSira: `${B},${A}` }, gorulen: { evrakSira: null } }, kim(2))
+  for (const k of [depo.veri.decl[0], depo.veri.firm['F A'][0]]) {
+    assert.equal(k.evrakGizli[A], true)
+    assert.equal(k.evrakSira, `${B},${A}`)
+    assert.deepEqual(k.taranmisEvraklar, kayit.taranmisEvraklar)
+  }
+  assert.equal(depo.veri.v2Kayit.e1.aciklama, 'Evrak 1')
+  await assert.rejects(m.degistir(depo, { sasi: kayit.sasi, yeni: { evrakSira: `${A},${B}` }, gorulen: { evrakSira: null } }, kim(3)), /değişmiş/)
+  await assert.rejects(m.degistir(depo, { sasi: kayit.sasi, yeni: { evrakSira: `${A},${A}` }, gorulen: { evrakSira: `${B},${A}` } }, kim(4)), /geçersiz/)
+  await assert.rejects(m.degistir(depo, { sasi: kayit.sasi, yeni: { [`taranmisEvraklar/${A}`]: null }, gorulen: {} }, kim(5)), /değiştirilemez/)
+  await m.geriAl(depo, 'e1', kim(6))
+  assert.equal(depo.veri.decl[0].evrakGizli?.[A], undefined)
+  console.log('Evrak listesi kuralları: kaldırma, sıralama, çakışma ve geri alma geçti.')
+}

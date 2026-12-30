@@ -26,6 +26,11 @@ export function sablonGtipOnerisi(kayit: unknown): string | null {
   return asil.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$1.$2.$3.$4.$5')
 }
 
+/** Evrak listesi: kaldırılanlar ve elle verilen sıra. Drive'a ve portalın tarama listesine dokunulmaz. */
+export const EVRAK_SIRA = 'evrakSira'
+const EVRAK_GIZLI = /^evrakGizli\/[\w-]{20,60}$/
+const SIRA_DEGERI = /^([\w-]{20,60}(,[\w-]{20,60})*)?$/
+
 const ROZETLER = ['ATR', 'COO', 'COC', 'ART44', 'ONAY', 'IMEI', 'EORI', 'T_ID', 'N_FATURA']
 
 /** `null` = alan kayıtta yok. Geri alınca alan yine yok olur. */
@@ -58,6 +63,8 @@ export interface DegisiklikKaydi {
   degisen: { yol: string; eski?: Deger; yeni?: Deger }[]
   kopyalar?: Kopya[]
   geriAlinan?: string
+  /** Günlükte görünen kısa açıklama (ör. kaldırılan dosyanın adı). */
+  aciklama?: string
   /** Yalnız firma arşivindeki kayıtta yapılan değişiklik. */
   arsiv?: { firma: string }
   /** Kıymet listesi temizliği: geri almak için satırların tam hali. */
@@ -92,6 +99,8 @@ function yeniUygun(yol: string, v: Deger): boolean {
   if (yol === 'not') return typeof v === 'string' && v.length <= NOT_SINIRI
   if (yol in TARIH_ALANLARI) return tarihUygun(v)
   if (yol === SABLON_GTIP) return typeof v === 'string' // değer yaz() içinde asıl GTİP ile sınanır
+  if (EVRAK_GIZLI.test(yol)) return v === true || v === null
+  if (yol === EVRAK_SIRA) return typeof v === 'string' && SIRA_DEGERI.test(v) && new Set(v.split(',')).size === v.split(',').length
   if (yol === 'evrakler/TSE') return v === 0 || v === 1 || v === 2
   const m = yol.match(/^evrakler(?:Manuel)?\/(\w+)$/)
   return !!m && ROZETLER.includes(m[1]) && typeof v === 'boolean'
@@ -99,6 +108,7 @@ function yeniUygun(yol: string, v: Deger): boolean {
 
 export const yolIzinli = (yol: string) =>
   yol in TARIH_ALANLARI || yol === 'not' || yol === 'evrakler/TSE' || yol === SABLON_GTIP ||
+  yol === EVRAK_SIRA || EVRAK_GIZLI.test(yol) ||
   ROZETLER.some((r) => yol === `evrakler/${r}` || yol === `evraklerManuel/${r}`)
 
 type Kayit = Record<string, unknown>
@@ -153,6 +163,7 @@ export interface Istek {
   yeni: Degerler
   /** Kullanıcının ekranda gördüğü değerler; kayıt bu arada değiştiyse yazılmaz. */
   gorulen: Degerler
+  aciklama?: string
 }
 
 export interface Kim {
@@ -197,6 +208,7 @@ async function yaz(depo: Depo, istek: Istek, { kim, simdi, kayitNo }: Kim, geri?
       eski: k.alanlar.map((y) => ({ yol: y, deger: degerOku(k.kayit, y) })),
     })),
     ...(geri ? { geriAlinan: geri.id } : {}),
+    ...(istek.aciklama ? { aciklama: istek.aciklama.slice(0, 200) } : {}),
   }
   // Önce günlük: yazma yarıda kalsa bile eski değer elde kalır.
   await depo.guncelle({ [`v2Kayit/${kayitNo}`]: gunluk })
@@ -267,6 +279,8 @@ export function alanAdi(yol: string): string {
   if (yol === 'evrak') return 'Evrak durumu'
   if (yol === 'tseHazirlik') return 'TSE hazırlık onayı'
   if (yol === SABLON_GTIP) return 'TSE şablon GTİP'
+  if (yol === EVRAK_SIRA) return 'Evrak sırası'
+  if (EVRAK_GIZLI.test(yol)) return 'Evrak listesi'
   return (TARIH_ALANLARI as Record<string, string>)[yol] ?? yol.replace('evrakler/', 'Evrak ')
 }
 

@@ -6,7 +6,7 @@ import { KADEME_ARALIK, sicramayaKalan, type Tarifeler } from '@/lib/ardiye'
 import { evrakDurumlari, transferleriBul, type AracSatiri } from '@/lib/arac'
 import { guvenliLink, kiymetGoster, paraYaz, sasiTemizle, sayiOku, tarihGoster } from '@/lib/bicim'
 import { durumMesaji, whatsappAdresi } from '@/lib/durum-mesaji'
-import { evrakDosyalari } from '@/lib/evrak-dosyalari'
+import { evrakListesi } from '@/lib/evrak-dosyalari'
 import { girisGumrugu, menseUlke, yakitTipi } from '@/lib/kunye'
 import { KADEME_TON, kalanGunMetni, kalanGunTonu, kiymetSuresiMetni } from '@/lib/renk'
 import type { Arac, Transfer } from '@/lib/tipler'
@@ -18,6 +18,7 @@ import { BeyannameKarti } from './beyanname-karti'
 import { DilekceSekmesi } from './dilekce-sekmesi'
 import { DuzenleSekmesi } from './duzenle-sekmesi'
 import { Bolum, Satir } from './detay'
+import { EvrakDuzeni } from './evrak-duzeni'
 import { EvrakGalerisi } from './evrak-galerisi'
 import { KopyalaDugmesi } from './kopyala-dugmesi'
 import { PortalBaglantisi } from './portal-baglantisi'
@@ -72,6 +73,8 @@ interface SekmeProps {
   tarifeYedek: boolean
   bugun: Date
   vergiNo: string
+  /** Yalnızca yöneticide dolu. */
+  duzenle: Duzenle | null
 }
 
 function GenelSekmesi({ satir, tarifeler, tarifeYedek, bugun, vergiNo }: SekmeProps) {
@@ -228,10 +231,10 @@ function BeyannameSekmesi({ satir }: SekmeProps) {
   )
 }
 
-function EvrakSekmesi({ satir }: SekmeProps) {
+function EvrakSekmesi({ satir, duzenle }: SekmeProps) {
   const d = satir.arac
   const evrakLink = guvenliLink(d.evrakLink)
-  const dosyalar = evrakDosyalari(d)
+  const { gorunen: dosyalar, kaldirilan } = evrakListesi(d)
   const belgeler = BELGELER.flatMap(([k, ad]) => {
     const link = guvenliLink(d[k])
     return link ? [{ ad, link }] : []
@@ -288,6 +291,9 @@ function EvrakSekmesi({ satir }: SekmeProps) {
 
       <Bolum baslik={`Taranmış evraklar${dosyalar.length ? ` (${dosyalar.length})` : ''}`}>
         <EvrakGalerisi dosyalar={dosyalar} />
+        {duzenle && (dosyalar.length > 0 || kaldirilan.length > 0) && (
+          <EvrakDuzeni key={satir.id} sasi={String(d.sasi ?? '')} arac={d} dosyalar={dosyalar} kaldirilan={kaldirilan} duzenle={duzenle} />
+        )}
       </Bolum>
 
       <Bolum baslik="Not">
@@ -394,7 +400,7 @@ export function AracCekmecesi({ satir, acik, sekme, onSekme, yonetici, duzenle, 
             {SEKMELER.map(({ id, Icerik }) => (
               // Araç değişince sekme baştan kaydırılsın.
               <TabsContent key={`${satir.id}-${id}`} value={id} className="min-h-0 overflow-y-auto">
-                <Icerik satir={satir} tarifeler={tarifeler} tarifeYedek={tarifeYedek} bugun={bugun} vergiNo={vergiNo} />
+                <Icerik satir={satir} tarifeler={tarifeler} tarifeYedek={tarifeYedek} bugun={bugun} vergiNo={vergiNo} duzenle={duzenle} />
                 {id === 'evrak' && duzenle && (
                   <TseHazirlikBolumu satir={satir} duzenle={duzenle} hazirlik={hazirliklar?.[sasiAnahtari(d.sasi)]}
                     ayniSasi={sasiSayisi(satirlar, d.sasi)} />

@@ -100,6 +100,9 @@ export interface Arac {
   evrakLink?: string
   /** Drive dosya kimliği → son değişiklik zamanı */
   taranmisEvraklar?: Record<string, string>
+  /** v2: evrak listesinden kaldırılan dosya kimlikleri ve elle verilen sıra (virgülle). */
+  evrakGizli?: Record<string, boolean>
+  evrakSira?: string
   /** Drive dosya kimliği → evrak ajanının okuduğu bilgi */
   evrakAjani?: Record<string, { ad?: string; tur?: string } | null>
   tsePaket?: { apmUrl?: string; egzozUrl?: string; ulmUrl?: string; tutanakUrl?: string }
