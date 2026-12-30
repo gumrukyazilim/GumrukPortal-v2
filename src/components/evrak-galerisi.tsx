@@ -1,17 +1,32 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { kucukResim, type KucukResim } from '@/data/onizleme'
 import { kisaAd, kodu, turRozeti, type EvrakDosyasi } from '@/lib/evrak-dosyalari'
 
 const ILK = 9
 
-/** Drive'ın hazır önizlemesi. Dosya herkese açılmaz: yalnızca Google hesabının yetkisi varsa görünür. */
+/**
+ * Drive'ın hazır önizlemesi; Google oturumu olmayan tarayıcıda (telefon) resim betikten alınır.
+ * Dosya herkese açılmaz.
+ */
 export function Onizleme({ dosya, en, ad, className }: { dosya: EvrakDosyasi; en: number; ad: string; className?: string }) {
   const { id } = dosya
   const [hata, setHata] = useState(false)
+  const [yedek, setYedek] = useState<KucukResim | null>(null)
+  useEffect(() => {
+    if (!hata) return
+    let iptal = false
+    void kucukResim(id, en).then((r) => {
+      if (!iptal) setYedek(r)
+    })
+    return () => {
+      iptal = true
+    }
+  }, [hata, id, en])
+  if (yedek) return <img src={`data:image/${yedek.tip};base64,${yedek.veri}`} alt={ad} className={className} />
   if (hata) {
-    // Önizleme Google oturumu ister; telefonda çoğu zaman gelmez.
     return (
       <span className="grid size-full place-content-center justify-items-center gap-1 overflow-hidden text-center text-muted-foreground">
         <span className="max-w-full truncate rounded border px-1 text-[10px] font-medium uppercase">{turRozeti(dosya)}</span>

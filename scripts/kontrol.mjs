@@ -16,6 +16,11 @@ const FIREBASE = {
 /** Yazabilen tek dosya ve orada ek olarak izinli işlevler; bunlar yalnızca doğrudan çağrılabilir. */
 const YAZMA = { dosya: 'data/firebase-yaz.ts', ek: ['runTransaction', 'update'] }
 const OKUMA = [{ dosya: 'data/kaynak.ts', yol: /^\/macros\/s\/[\w-]+\/exec$/, action: 'tarifeGetir' }]
+/**
+ * Tek POST istisnası: telefonda görünmeyen Drive küçük resmini getiren Apps Script (apps-script/onizleme.gs).
+ * Yalnız bu dosyadan, yalnız { method: 'POST', body: JSON.stringify({ token, id, en }) } biçiminde çağrılır.
+ */
+const RESIM_OKUMA = { dosya: 'data/onizleme.ts', yol: /^\/macros\/s\/[\w-]+\/exec$/, govde: ['token', 'id', 'en'] }
 const SUNUCULAR = [
   'gumrukyazilim.github.io', // mevcut portala bağlantı
   'example.com', // örnek veri
@@ -61,6 +66,8 @@ function yasakAdresler(metin, dosya) {
         [...u.searchParams.keys()].join() === 'action' && u.searchParams.get('action') === o.action,
     )
     if (okuma) continue
+    if (dosya === RESIM_OKUMA.dosya && u.protocol === 'https:' && u.hostname === 'script.google.com' &&
+      RESIM_OKUMA.yol.test(u.pathname) && !u.search && !u.hash) continue
     if (u.hostname.endsWith('firebasedatabase.app') ? ham !== VERITABANI : !SUNUCULAR.includes(u.hostname)) sorun.push(ham)
   }
   // Adresi parçalayarak kurma denemeleri
@@ -89,9 +96,27 @@ export function denetle(kod, dosya) {
 
   const izinliFetch = new Set()
   const izinliYazma = new Set()
+  /** method sabit 'POST', gövde tam olarak izinli alanlar; başka hiçbir ayar yok. */
+  function resimAyariUygun(ayar) {
+    if (ayar?.type !== 'ObjectExpression' || ayar.properties.length !== 2) return false
+    const al = (ad) => ayar.properties.find((p) => p.type === 'Property' && !p.computed && p.key.name === ad)?.value
+    const govde = al('body')
+    const nesne = govde?.arguments?.[0]
+    return al('method')?.value === 'POST' && govde?.type === 'CallExpression' && govde.arguments.length === 1 &&
+      govde.callee.object?.name === 'JSON' && govde.callee.property?.name === 'stringify' &&
+      nesne?.type === 'ObjectExpression' &&
+      nesne.properties.map((p) => (p.type === 'Property' && !p.computed && p.shorthand ? p.key.name : '?')).join() === RESIM_OKUMA.govde.join()
+  }
+
   function fetchDenetle(n) {
     const [adres, ayar] = n.arguments
     const url = adres?.type === 'Identifier' ? sabitler.get(adres.name) : undefined
+    if (dosya === RESIM_OKUMA.dosya) {
+      if (!url?.startsWith('https://script.google.com/') || yasakAdresler(url, dosya).length || n.arguments.length !== 2 || !resimAyariUygun(ayar)) {
+        return ekle(n, 'fetch burada yalnız küçük resim isteği için kullanılabilir')
+      }
+      return void izinliFetch.add(n.callee)
+    }
     const kaynakVar = OKUMA.some((o) => o.dosya === dosya)
     if (!kaynakVar || !url?.startsWith('https://script.google.com/') || yasakAdresler(url, dosya).length) {
       return ekle(n, 'fetch yalnız izinli okuma adresini taşıyan sabitle çağrılabilir')
@@ -110,7 +135,8 @@ export function denetle(kod, dosya) {
     if (n.attributes.some((a) => a.type !== 'JSXAttribute' || a.name.name === 'srcSet')) return false
     const src = n.attributes.find((a) => a.name.name === 'src')?.value
     const sablon = src?.type === 'JSXExpressionContainer' ? src.expression : null
-    return sablon?.type === 'TemplateLiteral' && sablon.quasis[0].value.cooked === RESIM.bas
+    // 'data:' adresi ağa istek göndermez.
+    return sablon?.type === 'TemplateLiteral' && [RESIM.bas, 'data:image/'].includes(sablon.quasis[0].value.cooked)
   }
 
   function modulDenetle(n, modul, adlar) {

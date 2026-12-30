@@ -7,6 +7,9 @@ const GAS = 'https://script.google.com/macros/s/ORNEK_kimlik-1/exec'
 const G = 'components/evrak-galerisi.tsx'
 const Y = 'data/firebase-yaz.ts'
 const ONIZLEME = 'https://drive.google.com/thumbnail?id='
+const R = 'data/onizleme.ts'
+const RU = `const U = '${GAS}'\n`
+const RESIM_ISTEGI = `fetch(U, { method: 'POST', body: JSON.stringify({ token, id, en }) })`
 const OKU = `const U = '${GAS}?action=tarifeGetir'\n`
 
 const YASAK = {
@@ -73,8 +76,17 @@ const YASAK = {
   'yazma yeniden dışa aktarma': [`export { update } from 'firebase/database'`, Y],
   'başka dosyada runTransaction': [`import { runTransaction } from 'firebase/database'`, 'data/baska.ts'],
   'değişken import': [`import(x)`],
+  'resim isteği başka dosyada': [`${RU}${RESIM_ISTEGI}`, K],
+  'resim isteği ek alan': [`${RU}fetch(U, { method: 'POST', body: JSON.stringify({ token, id, en, veri }) })`, R],
+  'resim isteği serbest gövde': [`${RU}fetch(U, { method: 'POST', body: x })`, R],
+  'resim isteği başka yöntem': [`${RU}fetch(U, { method: 'PUT', body: JSON.stringify({ token, id, en }) })`, R],
+  'resim isteği başka sunucu': [`const U = 'https://ornek.example.net/x'\n${RESIM_ISTEGI}`, R],
+  'resim isteği parametreli adres': [`const U = '${GAS}?action=sil'\n${RESIM_ISTEGI}`, R],
+  'resim dışarıdan adres': [`const x = <img src={\`https://ornek.example.net/\${id}\`} alt="" />`, G],
 }
 const IZINLI = {
+  'küçük resim isteği': [`${RU}${RESIM_ISTEGI}`, R],
+  'veri resmi': [`const x = <img src={\`data:image/\${tip};base64,\${veri}\`} alt="" />`, G],
   'tarife okuma': [`${OKU}fetch(U)`, K],
   'tarife okuma + iptal': [`${OKU}fetch(U, { signal: iptal.signal })`, K],
   'yazma dosyasında koşullu yazma': [`import { get, ref, runTransaction, update } from 'firebase/database'\nrunTransaction(a, f)\nupdate(a, b)`, Y],
