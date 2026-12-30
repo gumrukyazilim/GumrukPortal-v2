@@ -54,7 +54,8 @@ export function TopluDilekce({ araclar, bugun, duzenle }: {
   }
 
   const kopyalaVeKaydet = async () => {
-    kopyala(metin)
+    // Günlük yalnız metin gerçekten panoya yazıldıysa düşer.
+    if (!(await kopyala(metin))) return setGunlukDurumu('Metin kopyalanamadı; günlüğe kayıt düşülmedi. Tekrar deneyin.')
     if (!duzenle) return setGunlukDurumu('Bu bağlantıda yazma kapalı; günlüğe kayıt düşülmedi.')
     const anahtar = `${makam.trim()}|${secili.map((s) => sasiAnahtari(s.arac.sasi)).sort().join()}`
     if (yazilan.current.has(anahtar)) return
