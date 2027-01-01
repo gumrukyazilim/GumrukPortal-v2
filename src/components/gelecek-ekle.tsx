@@ -116,7 +116,7 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
         >
           <DialogTitle>{gorulen ? 'Gelecek Araç Düzenle' : 'Gelecek Araç Ekle'}</DialogTitle>
           <DialogDescription>
-            {gorulen ? 'Yalnız değiştirdiğiniz alanlar yazılır.' : 'Firma ve marka zorunlu. Kayıt Gelecek Araçlar listesine eklenir.'}
+            {gorulen ? (oto ? 'Değiştirdiğiniz alanlar ve otomatik gelen GTİP yazılır.' : 'Yalnız değiştirdiğiniz alanlar yazılır.') : 'Firma ve marka zorunlu. Kayıt Gelecek Araçlar listesine eklenir.'}
           </DialogDescription>
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => void kaydet(e)}>
             <OneriAlani className="sm:col-span-2" etiket="Firma *" deger={giris.firma} adaylar={adaylar.firma} onDegis={(v) => setGiris((g) => ({ ...g, firma: v }))} />

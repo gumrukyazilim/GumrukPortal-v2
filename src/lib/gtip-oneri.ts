@@ -12,8 +12,6 @@ export interface GtipKaynak {
   model?: string
   gtip?: string
   tseSablon?: Record<string, unknown>
-  yakit?: string
-  yakitTuru?: string
 }
 
 /** Noktasız 12 hane; eksik ya da okunamayan kod boş. Portaldaki `_gtipSadeceKod` gibi yalnız baştaki kod okunur. */
@@ -63,8 +61,8 @@ export function gtipOnerisi(kaynaklar: GtipKaynak[], marka: string, model: strin
       x.marka++
       if (mo && anahtar(k.model) === mo) {
         x.model++
-        const yakit = k.tseSablon?.['tse-yakitTuru'] || k.yakitTuru || k.yakit
-        if (!gtipYakitCeliskisi(kod, yakit)) x.guvenli++
+        // Yalnız şablon yakıtı: kayıttaki diğer yakıt alanları hibrit araçta "Benzin" olabilir.
+        if (!gtipYakitCeliskisi(kod, k.tseSablon?.['tse-yakitTuru'])) x.guvenli++
       }
     }
   }
@@ -80,10 +78,15 @@ export function gtipOnerisi(kaynaklar: GtipKaynak[], marka: string, model: strin
   const kendiKod = gtipRakam(kendi?.tseSablon?.['tse-gtipNo'])
   if (kendiKod && (!ma || anahtar(kendi?.marka) === ma) && (!mo || anahtar(kendi?.model) === mo)) {
     const deger = gtipYaz(kendiKod)
+    const celiski = !!gtipYakitCeliskisi(kendiKod, kendi?.tseSablon?.['tse-yakitTuru'])
+    const baska = sirali.some(([kod, x]) => x.model && kod !== kendiKod)
     return {
-      oto: { kod: deger, ipucu: 'Aracın TSE şablonundan geldi' },
+      oto: celiski ? null : {
+        kod: deger,
+        ipucu: `Aracın TSE şablonundan geldi${baska ? '; bu modelin diğer kayıtlarında farklı GTİP de var, kontrol edin' : ''}`,
+      },
       adaylar: [{ deger, sayi: 1, aciklama: 'Aracın TSE şablonu' }, ...adaylar.filter((a) => a.deger !== deger)],
-      uyari: '',
+      uyari: celiski ? 'Şablondaki GTİP yakıt türüyle çelişiyor; otomatik doldurulmadı.' : '',
     }
   }
   const eslesen = sirali.filter(([, x]) => x.model)
@@ -99,6 +102,7 @@ export function gtipOnerisi(kaynaklar: GtipKaynak[], marka: string, model: strin
 /** Noktalar ve boşluklar sayılmaz; listedeki bir kodun tamamı yazılıysa hepsi gösterilir. Sıra korunur. */
 export function gtipAra<T extends Aday>(adaylar: T[], arama: string): T[] {
   const q = arama.replace(/[.\s]/g, '')
-  if (!q || adaylar.some((a) => a.deger === arama)) return adaylar.slice(0, 30)
+  // Tam kod (noktasız ya da "kod - açıklama") yazılıyken diğer seçenekler de görünür.
+  if (!q || gtipRakam(arama)) return adaylar.slice(0, 30)
   return /^\d+$/.test(q) ? adaylar.filter((a) => a.deger.replace(/\./g, '').includes(q)).slice(0, 30) : []
 }

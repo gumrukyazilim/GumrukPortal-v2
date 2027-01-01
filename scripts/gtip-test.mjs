@@ -44,11 +44,20 @@ const kendi = { marka: 'BMW', model: 'X5 xDrive50e', tseSablon: { 'tse-gtipNo': 
 assert.equal(m.gtipOnerisi([k(), k()], 'BMW', 'X5 xDrive50e', kendi).oto.kod, B)
 assert.equal(m.gtipOnerisi([k(), k()], 'BMW', 'X5 xDrive50e', kendi).adaylar[0].deger, B)
 assert.equal(m.gtipOnerisi([k()], 'AUDI', 'A4', kendi).oto, null)
+// Şablon kodu farklı kayıtları gizlemez; yakıtla çelişirse dolmaz ama listede ilk sıradadır
+assert.match(m.gtipOnerisi([k()], 'BMW', 'X5 xDrive50e', kendi).oto.ipucu, /farklı GTİP/)
+assert.doesNotMatch(m.gtipOnerisi([k({ gtip: B })], 'BMW', 'X5 xDrive50e', kendi).oto.ipucu, /farklı/)
+o = m.gtipOnerisi([], 'BMW', 'X5 xDrive50e', { ...kendi, tseSablon: { 'tse-gtipNo': A, 'tse-yakitTuru': 'Elektrik' } })
+assert.equal(o.oto, null)
+assert.match(o.uyari, /yakıt/)
+assert.equal(o.adaylar[0].deger, A)
 // Arama: noktasız yazım bulunur; tam kod yazılıysa hepsi görünür
 const liste = [{ deger: A, sayi: 1 }, { deger: B, sayi: 1 }]
 assert.deepEqual(m.gtipAra(liste, '870323').map((a) => a.deger), [A])
 assert.deepEqual(m.gtipAra(liste, '8703 60').map((a) => a.deger), [B])
 assert.equal(m.gtipAra(liste, '').length, 2)
 assert.equal(m.gtipAra(liste, A).length, 2)
+assert.equal(m.gtipAra(liste, '870323199000').length, 2)
+assert.equal(m.gtipAra(liste, `${A} - açıklama`).length, 2)
 assert.equal(m.gtipAra(liste, 'abc').length, 0)
 console.log('GTİP önerisi: kod okuma, eşleşme, çelişki ve arama geçti.')

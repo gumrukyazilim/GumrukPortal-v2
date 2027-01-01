@@ -207,7 +207,7 @@ export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSec
   const oneriKayitlari = useMemo(
     () => [...kayitlar, ...araclar.map(({ arac: a }) => ({
       firma: a.firma, marka: a.marka, gonderici: a.gonderici,
-      sasi: a.sasi, model: a.model, gtip: a.gtip, tseSablon: a.tseSablon, yakit: a.yakit, yakitTuru: a.yakitTuru,
+      sasi: a.sasi, model: a.model, gtip: a.gtip, tseSablon: a.tseSablon,
     }))],
     [kayitlar, araclar],
   )
