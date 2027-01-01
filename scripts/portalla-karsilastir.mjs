@@ -533,6 +533,31 @@ for (let i = 0; i < 4000; i++) {
   }
 }
 
+// Yeni gönderici: portalın gerçek confirmAddGonderici çıktısıyla aynı kayıt ve alan metni.
+{
+  const paket3 = await rolldown({ input: yol('../src/lib/gonderici-ekle.ts') })
+  await paket3.write({ file: yol('../node_modules/.tmp/karsilastir-gonderici.mjs'), format: 'esm' })
+  const { gondericiEkle } = await import(new URL('../node_modules/.tmp/karsilastir-gonderici.mjs', import.meta.url).href)
+  for (const [ad, id] of [['yeni auto gmbh', '21de000999999'], ['Şimşek İthalat', '21DE000999998'], ['istanbul motors', '19gb000236400']]) {
+    const alanlar = { newGondericiAd: { value: ad }, newGondericiId: { value: id }, 'da-gonderici': { value: '' } }
+    const ortam = vm.createContext({
+      console, alert: () => {}, localStorage: { getItem: () => null, setItem: () => {} },
+      document: { getElementById: (x) => alanlar[x], querySelector: () => null },
+    })
+    ortam.window = ortam
+    Object.assign(ortam, { GondericiList: [], _firebaseSave: async (v) => { ortam.yazilan = v.ekGonderici; return true } })
+    vm.runInContext(parca('window.confirmAddGonderici=async function', '// --- YENİ GTİP EKLEME BUTONU MOTORU ---'), ortam)
+    await ortam.confirmAddGonderici()
+    const veri = {}
+    const metin = await gondericiEkle({
+      oku: async () => null, guncelle: async () => {},
+      gondericiIslem: async (fn) => { veri.ek = fn(null); return true },
+    }, { ad, id }, [], { kim: 'x', simdi: 1, kayitNo: 'k' })
+    esit('gönderici kaydı', JSON.stringify(JSON.parse(JSON.stringify(ortam.yazilan))), JSON.stringify(veri.ek), ad)
+    esit('gönderici alan metni', alanlar['da-gonderici'].value, metin, ad)
+  }
+}
+
 console.log(`${sayi} karşılaştırma, ${farklar.length} fark`)
 if (farklar.length) {
   console.log(farklar.slice(0, 8))

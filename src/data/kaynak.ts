@@ -74,7 +74,7 @@ export function useAraclar(bugun: Date): { veri: VeriDurumu; duzenle: Duzenle | 
   const [depoVerisi] = useState(() => ({
     decl: structuredClone(ornek.araclar), gelecekData: structuredClone(ornek.gelecek ?? []),
     firm: Object.fromEntries((ornek.firmaAdlari ?? []).map((f) => [f, [{ sasi: 'WBATEST1999999002', marka: 'BMW', model: '320I', evrak: 'Açık' }]])), kiymet: structuredClone(ornek.kiymet), v2Etiket: {}, v2Kayit: {},
-    cariData: structuredClone(ornek.cari ?? {}), gelecekSilinen: {}, firmNames: [...(ornek.firmaAdlari ?? [])], v2CariKayit: {}, v2TseHazirlik: {},
+    cariData: structuredClone(ornek.cari ?? {}), gelecekSilinen: {}, ekGonderici: structuredClone(ornek.ekGonderici ?? []), firmNames: [...(ornek.firmaAdlari ?? [])], v2CariKayit: {}, v2TseHazirlik: {},
   }))
   const yonetici = FIREBASE ? durum.tur === 'hazir' && durum.yonetici : ornek.yonetici
   const duzenle = useCallback<Duzenle>(async (is) => {
@@ -86,7 +86,7 @@ export function useAraclar(bugun: Date): { veri: VeriDurumu; duzenle: Duzenle | 
       const v = structuredClone(depoVerisi)
       setOrnek((o) => ({
         ...o, araclar: v.decl, kiymet: v.kiymet, etiketler: v.v2Etiket, gunluk: v.v2Kayit,
-        gelecek: o.gelecek && (v.gelecekData ?? []), gelecekSilinen: o.gelecekSilinen && v.gelecekSilinen, firmaAdlari: o.firmaAdlari && v.firmNames, cari: o.cari && v.cariData, cariGunluk: v.v2CariKayit, hazirliklar: v.v2TseHazirlik,
+        gelecek: o.gelecek && (v.gelecekData ?? []), gelecekSilinen: o.gelecekSilinen && v.gelecekSilinen, firmaAdlari: o.firmaAdlari && v.firmNames, ekGonderici: o.ekGonderici && (v.ekGonderici ?? []), cari: o.cari && v.cariData, cariGunluk: v.v2CariKayit, hazirliklar: v.v2TseHazirlik,
       }))
     })
     return is(depo, kayitKimligi('örnek'))

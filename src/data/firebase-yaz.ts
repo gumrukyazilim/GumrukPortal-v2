@@ -5,6 +5,7 @@ import { get, ref, runTransaction, update } from 'firebase/database'
 import { cariYoluUygun, listeFarkiUygun } from '@/lib/cari-yaz'
 import { kayitYoluUygun, yamaYoluUygun, type Depo } from '@/lib/duzenle'
 import { gelecekFarkiUygun } from '@/lib/gelecek-ekle'
+import { gondericiFarkiUygun } from '@/lib/gonderici-ekle'
 import { kiymetFarkiUygun } from '@/lib/kiymet-temizlik'
 import { auth, db } from './firebase-oku'
 
@@ -56,6 +57,19 @@ export async function yaziciAc(kok: string): Promise<{ depo: Depo; kim: string }
         const yeni = fn(mevcut)
         yazilacak = yeni !== null && yeni !== undefined
         if (yazilacak && !gelecekFarkiUygun(mevcut, yeni)) {
+          yazilacak = false
+          return undefined
+        }
+        return yeni
+      }, { applyLocally: false })
+      return sonuc.committed && yazilacak
+    },
+    gondericiIslem: async (fn) => {
+      let yazilacak = false
+      const sonuc = await runTransaction(ref(db, `${kok}/ekGonderici`), (mevcut: unknown) => {
+        const yeni = fn(mevcut)
+        yazilacak = yeni !== null && yeni !== undefined
+        if (yazilacak && !gondericiFarkiUygun(mevcut, yeni)) {
           yazilacak = false
           return undefined
         }

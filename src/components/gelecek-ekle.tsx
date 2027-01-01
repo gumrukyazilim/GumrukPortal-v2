@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -11,6 +12,7 @@ import { duzenlemeHatasi, gelecekDuzenle, kayittanGiris } from '@/lib/gelecek-is
 import type { GelecekArac } from '@/lib/tipler'
 import { sasiTemizle } from '@/lib/bicim'
 import { gondericiAdaylari, sayilanAdaylar, type Gonderen } from '@/lib/oneriler'
+import { GondericiPaneli } from './gonderici-ekle'
 import { OneriAlani } from './oneri-alani'
 
 const SECIM = 'h-8 w-full rounded-lg border border-input bg-background px-2 text-sm'
@@ -35,6 +37,9 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
   const [hata, setHata] = useState('')
   const [silinmis, setSilinmis] = useState(false)
   const [mesgul, setMesgul] = useState(false)
+  const [panel, setPanel] = useState(false)
+  const [eklendi, setEklendi] = useState('')
+  const gondericiKutusu = useRef<HTMLDivElement>(null)
   const [listeler, setListeler] = useState<{ markalar: string[]; gonderenler: Gonderen[] }>({ markalar: [], gonderenler: [] })
 
   // Portaldan alınan listeler büyük olduğu için yalnız form açılınca yüklenir; alınamazsa serbest yazım sürer.
@@ -56,6 +61,7 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
 
   const kaydet = async (e?: FormEvent, silineniAc = false) => {
     e?.preventDefault()
+    if (panel) return
     const h = gorulen ? duzenlemeHatasi(gorulen, giris) : girisHatasi(giris)
     setHata(h ?? '')
     setSilinmis(false)
@@ -83,12 +89,22 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
   const firma = firmaCoz(giris.firma, firmalar)
   const sasi = sasiTemizle(giris.sasi)
 
+  const panelBitti = (metin: string | null, yeni?: boolean) => {
+    setPanel(false)
+    if (metin) setGiris((g) => ({ ...g, gonderici: metin }))
+    setEklendi(yeni && metin ? metin : '')
+    requestAnimationFrame(() => gondericiKutusu.current?.querySelector('input')?.focus())
+  }
+
   return (
-    <Dialog open onOpenChange={(a) => { if (!a && !mesgul) onKapat() }}>
+    <Dialog open onOpenChange={(a) => { if (!a && !mesgul && !panel) onKapat() }}>
         <DialogContent
           className="max-h-[92svh] overflow-y-auto sm:max-w-lg"
           // Açık öneri listesi varken Escape yalnız listeyi kapatır.
-          onEscapeKeyDown={(e) => { if ((e.target as HTMLElement).getAttribute('aria-expanded') === 'true') e.preventDefault() }}
+          onEscapeKeyDown={(e) => {
+            const hedef = e.target as HTMLElement
+            if (panel || hedef.getAttribute('aria-expanded') === 'true') e.preventDefault()
+          }}
         >
           <DialogTitle>{gorulen ? 'Gelecek Araç Düzenle' : 'Gelecek Araç Ekle'}</DialogTitle>
           <DialogDescription>
@@ -113,7 +129,22 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
                 {GELECEK_DURUMLARI.map(([d, ad]) => <option key={d} value={d}>{ad}</option>)}
               </select>
             </label>
-            <OneriAlani className="sm:col-span-2" etiket="Gönderici / İhracatçı" deger={giris.gonderici} adaylar={adaylar.gonderici} onDegis={(v) => setGiris((g) => ({ ...g, gonderici: v }))} />
+            <div className="flex items-end gap-2 sm:col-span-2" ref={gondericiKutusu}>
+              <OneriAlani className="min-w-0 flex-1" etiket="Gönderici / İhracatçı" deger={giris.gonderici} adaylar={adaylar.gonderici} onDegis={(v) => setGiris((g) => ({ ...g, gonderici: v }))} />
+              <Button
+                type="button" variant="outline" size="icon" className="size-11 shrink-0 sm:size-8" disabled={mesgul}
+                aria-label="Yeni gönderici ekle" title="Yeni gönderici ekle" aria-expanded={panel} onClick={() => setPanel(!panel)}
+              >
+                <Plus />
+              </Button>
+            </div>
+            {panel && (
+              <GondericiPaneli
+                onDeger={adaylar.gonderici.some((a) => a.deger === giris.gonderici) ? '' : giris.gonderici}
+                ekGonderici={ekGonderici} gomulu={listeler.gonderenler} duzenle={duzenle} onBitti={panelBitti}
+              />
+            )}
+            {!!eklendi && <p role="status" className="text-xs text-muted-foreground sm:col-span-2">Gönderici listeye eklendi: {eklendi}</p>}
             {alan('gtip', 'GTİP (isteğe bağlı)', undefined, true)}
             <label className="grid gap-1 sm:col-span-2">
               <span className="text-xs text-muted-foreground">Not</span>
@@ -126,8 +157,8 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
               </Button>
             )}
             <div className="flex justify-end gap-2 sm:col-span-2">
-              <Button type="button" variant="ghost" onClick={onKapat} disabled={mesgul}>Vazgeç</Button>
-              <Button type="submit" disabled={mesgul}>{mesgul ? 'Kaydediliyor…' : 'Kaydet'}</Button>
+              <Button type="button" variant="ghost" onClick={onKapat} disabled={mesgul || panel}>Vazgeç</Button>
+              <Button type="submit" disabled={mesgul || panel}>{mesgul ? 'Kaydediliyor…' : 'Kaydet'}</Button>
             </div>
           </form>
         </DialogContent>

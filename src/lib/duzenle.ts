@@ -48,6 +48,8 @@ export interface Depo {
   kiymetIslem(fn: (mevcut: unknown) => unknown): Promise<boolean>
   /** Gelecek araç listesi üzerinde koşullu yazma; yalnız `gelecekFarkiUygun` farkları geçer. */
   gelecekIslem(fn: (mevcut: unknown) => unknown): Promise<boolean>
+  /** `ekGonderici` dizisi üzerinde koşullu işlem. */
+  gondericiIslem: (fn: (mevcut: unknown) => unknown) => Promise<boolean>
   guncelle(yama: Record<string, unknown>): Promise<void>
 }
 
@@ -69,6 +71,8 @@ export interface DegisiklikKaydi {
   aciklama?: string
   /** Yalnız firma arşivindeki kayıtta yapılan değişiklik. */
   arsiv?: { firma: string }
+  /** Eklenen gönderici; geri almak için. */
+  gonderici?: { id: string; ad: string }
   /** Gelecek araç işlemi. `islem` yoksa eklemedir. `satir`: eklenen ya da işlemden önceki kayıt. */
   gelecek?: {
     islem?: 'ekle' | 'duzenle' | 'sil' | 'aktar'
@@ -265,7 +269,7 @@ export function sonradanDegisen(kayit: unknown, gunluk: DegisiklikKaydi[]): stri
   const sade = (v: Deger | undefined) => (v === '' || v === undefined ? null : v)
   const son = new Map<string, { eski: Deger; yeni: Deger }>()
   for (const k of [...gunluk].sort((a, b) => b.t - a.t)) {
-    if (k.kiymet || k.arsiv || k.gelecek) continue
+    if (k.kiymet || k.arsiv || k.gelecek || k.gonderici) continue
     if (k.geriAlinan) {
       // v2'den geri alma bilinçlidir: o alanlarda daha eski kayıtlara bakılmaz.
       for (const x of k.degisen) if (!son.has(x.yol)) son.set(x.yol, { eski: null, yeni: null })
@@ -289,6 +293,7 @@ export function alanAdi(yol: string): string {
   if (yol === 'evrak') return 'Evrak durumu'
   if (yol === 'tseHazirlik') return 'TSE hazırlık onayı'
   if (yol.startsWith('gelecek')) return 'Gelecek araç'
+  if (yol === 'gondericiEkle') return 'Gönderici'
   if (yol === SABLON_GTIP) return 'TSE şablon GTİP'
   if (yol === EVRAK_SIRA) return 'Evrak sırası'
   if (EVRAK_GIZLI.test(yol)) return 'Evrak listesi'
