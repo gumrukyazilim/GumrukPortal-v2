@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -9,11 +9,18 @@ import {
   bosGiris, firmaCoz, GELECEK_DURUMLARI, gelecekEkle, girisHatasi, type GelecekGiris,
 } from '@/lib/gelecek-ekle'
 import { sasiTemizle } from '@/lib/bicim'
+import { gondericiAdaylari, sayilanAdaylar, type Gonderen } from '@/lib/oneriler'
+import { OneriAlani } from './oneri-alani'
 
 const SECIM = 'h-8 w-full rounded-lg border border-input bg-background px-2 text-sm'
 
-export function GelecekEkle({ firmalar, bugun, duzenle, onEklendi }: {
+/** Araç kayıtlarından önerilere giren alanlar. */
+export interface OneriKaydi { firma?: string; marka?: string; gonderici?: string }
+
+export function GelecekEkle({ firmalar, kayitlar, ekGonderici, bugun, duzenle, onEklendi }: {
   firmalar: string[]
+  kayitlar: OneriKaydi[]
+  ekGonderici: Gonderen[]
   bugun: Date
   duzenle: Duzenle
   onEklendi: (ad: string) => void
@@ -23,6 +30,25 @@ export function GelecekEkle({ firmalar, bugun, duzenle, onEklendi }: {
   const [v2Id, setV2Id] = useState('')
   const [hata, setHata] = useState('')
   const [mesgul, setMesgul] = useState(false)
+  const [listeler, setListeler] = useState<{ markalar: string[]; gonderenler: Gonderen[] }>({ markalar: [], gonderenler: [] })
+
+  // Portaldan alınan listeler büyük olduğu için yalnız form açılınca yüklenir; alınamazsa serbest yazım sürer.
+  useEffect(() => {
+    if (!acik) return
+    let iptal = false
+    Promise.all([import('@/data/tse-markalar.json'), import('@/data/gondericiler.json')])
+      .then(([m, g]) => { if (!iptal) setListeler({ markalar: m.default, gonderenler: g.default }) })
+      .catch(() => {
+        // Öneriler yalnız geçmiş kayıtlardan gelir.
+      })
+    return () => { iptal = true }
+  }, [acik])
+
+  const adaylar = useMemo(() => ({
+    firma: sayilanAdaylar(firmalar, kayitlar.map((k) => k.firma).filter((f) => f && firmalar.includes(f))),
+    marka: sayilanAdaylar(listeler.markalar, kayitlar.map((k) => k.marka)),
+    gonderici: gondericiAdaylari([...listeler.gonderenler, ...ekGonderici], kayitlar.map((k) => k.gonderici)),
+  }), [firmalar, kayitlar, ekGonderici, listeler])
 
   const ac = () => {
     setGiris(bosGiris(bugun))
@@ -59,15 +85,18 @@ export function GelecekEkle({ firmalar, bugun, duzenle, onEklendi }: {
     <>
       <Button type="button" onClick={ac}><Plus /> Yeni Araç Ekle</Button>
       <Dialog open={acik} onOpenChange={(a) => { if (!mesgul) setAcik(a) }}>
-        <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-lg">
+        <DialogContent
+          className="max-h-[92svh] overflow-y-auto sm:max-w-lg"
+          // Açık öneri listesi varken Escape yalnız listeyi kapatır.
+          onEscapeKeyDown={(e) => { if ((e.target as HTMLElement).getAttribute('aria-expanded') === 'true') e.preventDefault() }}
+        >
           <DialogTitle>Gelecek Araç Ekle</DialogTitle>
           <DialogDescription>Firma ve marka zorunlu. Kayıt Gelecek Araçlar listesine eklenir.</DialogDescription>
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => void kaydet(e)}>
-            {alan('firma', 'Firma *', { list: 'gelecek-firmalar' }, true)}
-            <datalist id="gelecek-firmalar">{firmalar.map((f) => <option key={f} value={f} />)}</datalist>
+            <OneriAlani className="sm:col-span-2" etiket="Firma *" deger={giris.firma} adaylar={adaylar.firma} onDegis={(v) => setGiris((g) => ({ ...g, firma: v }))} />
             {!!firma.ad && firma.yeni && <p className="text-xs text-amber-700 sm:col-span-2 dark:text-amber-300">Yeni firma olarak kaydedilecek: {firma.ad}</p>}
             {!!firma.ad && !firma.yeni && firma.ad !== giris.firma && <p className="text-xs text-muted-foreground sm:col-span-2">Kayıtlı firma: {firma.ad}</p>}
-            {alan('marka', 'Marka *')}
+            <OneriAlani etiket="Marka *" deger={giris.marka} adaylar={adaylar.marka} onDegis={(v) => setGiris((g) => ({ ...g, marka: v }))} />
             {alan('model', 'Model')}
             {alan('yil', 'Yıl', { inputMode: 'numeric' })}
             {alan('renk', 'Renk')}
@@ -82,7 +111,7 @@ export function GelecekEkle({ firmalar, bugun, duzenle, onEklendi }: {
                 {GELECEK_DURUMLARI.map(([d, ad]) => <option key={d} value={d}>{ad}</option>)}
               </select>
             </label>
-            {alan('gonderici', 'Gönderici / İhracatçı', undefined, true)}
+            <OneriAlani className="sm:col-span-2" etiket="Gönderici / İhracatçı" deger={giris.gonderici} adaylar={adaylar.gonderici} onDegis={(v) => setGiris((g) => ({ ...g, gonderici: v }))} />
             {alan('gtip', 'GTİP (isteğe bağlı)', undefined, true)}
             <label className="grid gap-1 sm:col-span-2">
               <span className="text-xs text-muted-foreground">Not</span>

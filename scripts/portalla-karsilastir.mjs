@@ -499,6 +499,18 @@ for (let i = 0; i < 4000; i++) {
   }
 }
 
+// Gelecek araç formundaki öneri listeleri portaldakiyle aynı olmalı.
+{
+  const json = (p) => JSON.parse(readFileSync(yol(p), 'utf8'))
+  const liste = vm.createContext({ localStorage: { getItem: () => null } })
+  liste.window = liste
+  vm.runInContext(parca('window.tseMarkaListesi = [', '// Marka datalist'), liste)
+  vm.runInContext(parca('window.GondericiList = [', 'window.GTIPList = ['), liste)
+  const d = (x) => JSON.stringify(x)
+  esit('marka listesi', d(liste.tseMarkaListesi), d(json('../src/data/tse-markalar.json')), 'liste')
+  esit('gönderici listesi', d(liste.GondericiList), d(json('../src/data/gondericiler.json')), 'liste')
+}
+
 console.log(`${sayi} karşılaştırma, ${farklar.length} fark`)
 if (farklar.length) {
   console.log(farklar.slice(0, 8))

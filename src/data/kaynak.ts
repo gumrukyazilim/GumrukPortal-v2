@@ -49,6 +49,7 @@ export function useAraclar(bugun: Date): { veri: VeriDurumu; duzenle: Duzenle | 
       tur: 'hazir', araclar, yonetici, kiymet: ornekKiymet(araclar),
       gelecek: yonetici ? ornekGelecek(bugun, araclar) : null, gelecekSilinen: yonetici ? {} : null,
       cari: yonetici ? ornekCari(bugun, araclar) : null, ...ornekFirmalar(yonetici),
+      ekGonderici: yonetici ? [{ id: '99DE000000001', ad: 'ÖRNEK EK GÖNDERİCİ GMBH' }] : null,
       etiketler: {}, gunluk: yonetici ? {} : null, cariGunluk: yonetici ? {} : null,
       hazirliklar: yonetici ? {} : null,
     }

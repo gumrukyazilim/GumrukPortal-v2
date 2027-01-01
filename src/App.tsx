@@ -61,6 +61,7 @@ const Yukleniyor = ({ ne }: { ne: string }) => (
   <p role="status" className="py-24 text-center text-muted-foreground">{ne} yükleniyor…</p>
 )
 
+const BOS_GONDERICI: never[] = []
 export default function App() {
   const { koyu, degistir: temaDegistir } = useTema()
   const bugun = useBugun()
@@ -231,6 +232,7 @@ export default function App() {
               kayitlar={veri.gelecek} silinen={veri.gelecekSilinen} araclar={satirlar} bugun={bugun}
               secim={gelecekSecim} onSecim={setGelecekSecim} duzenle={veri.yonetici ? duzenle : null}
               kayitliFirmalar={(veri.firmaAdlari ?? []).filter((f) => !veri.firmaMeta?.[f]?.isArchived)}
+              ekGonderici={veri.ekGonderici ?? BOS_GONDERICI}
             />
           ) : <Yukleniyor ne="Gelecek araçlar" />)}
           {veri.tur === 'hazir' && sayfa.id === 'ozet-beyan' && (

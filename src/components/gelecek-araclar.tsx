@@ -14,6 +14,7 @@ import type { GelecekArac } from '@/lib/tipler'
 import { Bolum, Satir } from './detay'
 import { FirmaSecimi } from './firma-secimi'
 import { GelecekEkle } from './gelecek-ekle'
+import type { Gonderen } from '@/lib/oneriler'
 import { ListeTablosu, type Sutun } from './liste-tablosu'
 import { OzetKartlari } from './ozet-kartlari'
 import { Rozet } from './rozet'
@@ -195,9 +196,14 @@ interface Props {
   /** Yalnız yöneticide dolu; yoksa ekran salt okunurdur. */
   duzenle: Duzenle | null
   kayitliFirmalar: string[]
+  ekGonderici: Gonderen[]
 }
 
-export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSecim, duzenle, kayitliFirmalar }: Props) {
+export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSecim, duzenle, kayitliFirmalar, ekGonderici }: Props) {
+  const oneriKayitlari = useMemo(
+    () => [...kayitlar, ...araclar.map((s) => ({ firma: s.arac.firma, marka: s.arac.marka, gonderici: s.arac.gonderici }))],
+    [kayitlar, araclar],
+  )
   const [eklenen, setEklenen] = useState('')
   const [gelenler, setGelenler] = useState(false)
   const [seciliId, setSeciliId] = useState<string | null>(null)
@@ -225,7 +231,7 @@ export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSec
         <div className="flex flex-wrap items-center gap-2">
         {duzenle && (
           <GelecekEkle
-            firmalar={kayitliFirmalar} bugun={bugun} duzenle={duzenle}
+            firmalar={kayitliFirmalar} kayitlar={oneriKayitlari} ekGonderici={ekGonderici} bugun={bugun} duzenle={duzenle}
             onEklendi={(ad) => {
               // Yeni kayıt açık filtrenin dışında kalmasın.
               onSecim({ firma: TUM_FIRMALAR, filtre: 'tumu', arama: '' })

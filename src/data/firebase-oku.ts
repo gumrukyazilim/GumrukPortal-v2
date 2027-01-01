@@ -4,6 +4,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from 'firebase/auth'
 import { get, getDatabase, onValue, ref } from 'firebase/database'
+import type { Gonderen } from '@/lib/oneriler'
 import type { CariKaydi } from '@/lib/cari-yaz'
 import type { DegisiklikKaydi, Etiket } from '@/lib/duzenle'
 import type { Hazirlik } from '@/lib/tse-hazirlik'
@@ -35,6 +36,8 @@ export interface EkListeler {
   cari: Record<string, CariHareket[]> | null
   firmaAdlari: string[] | null
   firmaMeta: Record<string, FirmaMeta> | null
+  /** Yalnız yöneticide: portalda elle eklenen göndericiler. */
+  ekGonderici: Gonderen[] | null
   /** v2'nin kendi düğümleri: ihtilaf işaretleri ve (yönetici için) değişiklik günlüğü. */
   etiketler: Record<string, Etiket> | null
   gunluk: Record<string, DegisiklikKaydi> | null
@@ -73,7 +76,7 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
       let araclar: Arac[] | null = null
       let hata = false
       const ek: EkListeler = {
-        kiymet: null, gelecek: null, gelecekSilinen: null, cari: null, firmaAdlari: null, firmaMeta: null,
+        kiymet: null, gelecek: null, gelecekSilinen: null, cari: null, firmaAdlari: null, firmaMeta: null, ekGonderici: null,
         etiketler: null, gunluk: null, cariGunluk: null, hazirliklar: null,
       }
       const dinle = (yol: string, al: (ham: unknown) => void) =>
@@ -101,6 +104,7 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
         dinle('cariData', (ham) => {
           ek.cari = Object.fromEntries(Object.entries(ham ?? {}).map(([firma, l]) => [firma, liste<CariHareket>(l)]))
         })
+        dinle('ekGonderici', (ham) => { ek.ekGonderici = liste<Gonderen>(ham) })
         dinle('firmNames', (ham) => { ek.firmaAdlari = liste<string>(ham) })
         // Yalnızca bu üç alan alınır; kayıtta başka bir şey (ör. giriş bilgisi) kalmışsa ekrana ulaşmaz.
         dinle('firmMeta', (ham) => {

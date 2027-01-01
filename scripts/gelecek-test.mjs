@@ -113,4 +113,26 @@ await m.gelecekEkle(depo, giris(), 'v2-g', k2)
 depo.veri.gelecekData[0].durum = 'TIRDA'
 await assert.rejects(m.gelecekGeriAl(depo, k2.kayitNo, kim()), /geri alınmadı/)
 assert.equal(depo.veri.gelecekData.length, 2)
+// Öneri listeleri
+const o = await yukle('oneriler')
+const markalar = o.sayilanAdaylar(['AUDI', 'BMW', 'MINI', 'ŠKODA', 'MERCEDES-BENZ'], ['bmw', 'BMW', 'mini', 'Yeni Marka', '-', '', undefined])
+const ara = (l, q) => o.oneriler(l, q).map((x) => x.deger)
+assert.deepEqual(ara(markalar, 'mini'), ['MINI'])
+assert.deepEqual(ara(markalar, 'skoda'), ['ŠKODA'])
+assert.deepEqual(ara(markalar, '').slice(0, 3), ['BMW', 'MINI', 'YENİ MARKA'])
+assert.deepEqual(ara(markalar, 'm').slice(0, 2), ['MINI', 'MERCEDES-BENZ'])
+assert.deepEqual(ara(o.sayilanAdaylar(['FF OTOMOTİV', 'KARABAYIR'], []), 'otomotiv'), ['FF OTOMOTİV'])
+assert.equal(o.oneriler(o.sayilanAdaylar(Array.from({ length: 80 }, (_, i) => `M${i}`), []), 'm').length, 30)
+const gonderen = o.gondericiAdaylari(
+  [{ id: '21DE000666122', ad: 'AG AUTOMOBILE' }, { id: '21DE000612631', ad: 'PARK4U' }, { id: '21DB000675000', ad: 'PARK4U' }, { id: '', ad: '---' }, null],
+  ['21DE000666122 - AG AUTOMOBILE', 'ag automobile', 'Kodsuz GmbH', 'KODSUZ GMBH', '25DE000000001 - YENİ FİRMA', '-', undefined],
+)
+assert.deepEqual(gonderen.map((x) => `${x.deger}:${x.sayi}`).sort(), [
+  '21DB000675000 - PARK4U:0', '21DE000612631 - PARK4U:0', '21DE000666122 - AG AUTOMOBILE:2', '25DE000000001 - YENİ FİRMA:1', 'Kodsuz GmbH:2',
+])
+// Listede olmayan marka ve gönderici aynen (portal gibi büyük harf marka) kaydedilir
+const serbest = m.kayitKur(giris({ marka: 'listede yok', gonderici: 'Elle Yazilan Ltd' }), 'v2-y', new Date(2027, 0, 5))
+assert.deepEqual([serbest.marka, serbest.gonderici], ['LISTEDE YOK', 'Elle Yazilan Ltd'])
+console.log('Öneri listeleri: arama, sıralama, gönderici biçimi ve serbest yazım geçti.')
+
 console.log('Gelecek araç kuralları: alanlar, çakışma, fark denetimi ve geri alma geçti.')
