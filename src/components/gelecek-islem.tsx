@@ -21,7 +21,7 @@ export function GelecekOnay({ tur, kayit, firmalar, bugun, duzenle, onKapat, onB
   const [hata, setHata] = useState(() => (tur === 'aktar' ? aktarmaHatasi(kayit) ?? '' : ''))
   const [mesgul, setMesgul] = useState(false)
   const ad = [gorulen.marka, gorulen.model].filter(Boolean).join(' ') || 'Araç'
-  const yeniFirma = !!gorulen.firma && firmaCoz(String(gorulen.firma), firmalar).yeni
+  const firma = firmaCoz(String(gorulen.firma ?? ''), firmalar)
 
   const onayla = async () => {
     setMesgul(true)
@@ -51,7 +51,8 @@ export function GelecekOnay({ tur, kayit, firmalar, bugun, duzenle, onKapat, onB
         ) : (
           <div className="grid gap-2 text-sm">
             <p>Geliş tarihi <strong>bugün ({tarihYaz(bugun)})</strong> yazılır; ardiye bu tarihten hesaplanır.</p>
-            {yeniFirma && <p className="text-amber-700 dark:text-amber-300">"{gorulen.firma}" kayıtlı firma değil; yeni firma olarak açılır.</p>}
+            {!!firma.ad && firma.yeni && <p className="text-amber-700 dark:text-amber-300">Kayıtlı firma değil; "{firma.ad}" adıyla yeni firma açılır.</p>}
+            {!!firma.ad && !firma.yeni && firma.ad !== gorulen.firma && <p>Kayıtlı firmaya yazılır: <strong>{firma.ad}</strong></p>}
             <p className="font-medium">Bu işlem v2'den geri alınamaz.</p>
           </div>
         )}

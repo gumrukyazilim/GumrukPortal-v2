@@ -208,6 +208,19 @@ const yeniFirma = { ...hazir, firma: 'YENİ FİRMA' }
 depo.veri.gelecekData[0] = kopya(yeniFirma)
 await i.gelecekAktar(depo, yeniFirma, kim())
 assert.deepEqual([depo.veri.firm['YENİ FİRMA']['0'].sasi, depo.veri.firmNames['1']], [S, 'YENİ FİRMA'])
+// Harf farkı olan firma adı kayıtlı firmaya yazılır
+depo = aktarTabani()
+const kucuk = { ...hazir, firma: 'f a' }
+depo.veri.gelecekData[0] = kopya(kucuk)
+await i.gelecekAktar(depo, kucuk, kim())
+assert.deepEqual([depo.veri.decl['1'].firma, depo.veri.firm['F A']['1'].sasi, depo.veri.firm['f a'], depo.veri.firmNames], ['F A', S, undefined, ['F A']])
+// Yazılmış ama yanıtı kaybolmuş deneme başarı sayılır
+depo = aktarTabani()
+const asil3 = depo.islem
+depo.islem = async (y, fn) => { const s = await asil3(y, fn); if (y.startsWith('decl/')) throw new Error('ağ'); return s }
+const a3 = kim()
+await i.gelecekAktar(depo, hazir, a3)
+assert.deepEqual([depo.veri.v2Kayit[a3.kayitNo].durum, Object.keys(depo.veri.decl).length], ['tamam', 2])
 // Dolu sıraya yazılmaz; yarıda kalırsa kayıt kaybolmaz
 depo = aktarTabani()
 let ilk = true

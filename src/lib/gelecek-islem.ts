@@ -192,7 +192,8 @@ const sonrakiSira = (ham: unknown) =>
 async function sonaEkle(depo: Depo, liste: string, deger: unknown, varsa: (ham: unknown) => boolean) {
   for (let deneme = 0; deneme < 3; deneme++) {
     const ham = await depo.oku(liste)
-    if (varsa(ham)) return false
+    // Önceki deneme yazmış ama yanıtı kaybolmuş olabilir.
+    if (varsa(ham)) return deneme > 0 && Object.values((ham ?? {}) as object).some((x) => imza(x) === imza(deger))
     const yazildi = await depo.islem(`${liste}/${sonrakiSira(ham)}`, (m) => (m === null || m === undefined ? deger : undefined)).catch(() => false)
     if (yazildi) return true
   }
@@ -212,11 +213,13 @@ export async function gelecekAktar(depo: Depo, gorulen: GelecekArac, kim: Kim) {
   if (hata) throw new Error(hata)
   await mevcutMu(depo, gorulen)
   const anahtar = anahtarOf(gorulen)
-  const firma = String(gorulen.firma)
+  // Harf farkı olan yazım ikinci bir firma açmasın.
+  const adlar = Object.values((await depo.oku('firmNames') ?? {}) as Record<string, string>).filter(Boolean)
+  const firma = firmaCoz(String(gorulen.firma), [...adlar, ...Object.keys((await depo.oku('firm') ?? {}) as object)]).ad
   const varMi = (ham: unknown) => gelecekListesi(ham).some((x) => ayniSasi(x, anahtar))
   if (varMi(await depo.oku('decl'))) throw new Error('Bu şasi zaten Gelen Araçlar\'da.')
   if (varMi(await depo.oku(`firm/${firma}`))) throw new Error('Bu şasi firma arşivinde zaten var; portaldan aktarın.')
-  const yeni = gelenKaydi(gorulen, new Date(kim.simdi))
+  const yeni = gelenKaydi({ ...gorulen, firma }, new Date(kim.simdi))
   await depo.guncelle({
     [`v2Kayit/${kim.kayitNo}`]: gunlukKur(kim, anahtar, 'gelecekAktar', adOf(gorulen), yeni.tarih as string, `${adOf(gorulen)} · ${firma}`,
       { islem: 'aktar', satir: gorulen, yeni }),

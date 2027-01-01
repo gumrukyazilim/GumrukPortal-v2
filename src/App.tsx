@@ -232,6 +232,7 @@ export default function App() {
               kayitlar={veri.gelecek} silinen={veri.gelecekSilinen} araclar={satirlar} bugun={bugun}
               secim={gelecekSecim} onSecim={setGelecekSecim} duzenle={veri.yonetici ? duzenle : null}
               kayitliFirmalar={(veri.firmaAdlari ?? []).filter((f) => !veri.firmaMeta?.[f]?.isArchived)}
+              tumFirmalar={veri.firmaAdlari ?? []}
               ekGonderici={veri.ekGonderici ?? BOS_GONDERICI}
             />
           ) : <Yukleniyor ne="Gelecek araçlar" />)}

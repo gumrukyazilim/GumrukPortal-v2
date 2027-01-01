@@ -198,10 +198,12 @@ interface Props {
   /** Yalnız yöneticide dolu; yoksa ekran salt okunurdur. */
   duzenle: Duzenle | null
   kayitliFirmalar: string[]
+  /** Arşivlenmişler dahil; aktarımda firma adını eşlemek için. */
+  tumFirmalar: string[]
   ekGonderici: Gonderen[]
 }
 
-export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSecim, duzenle, kayitliFirmalar, ekGonderici }: Props) {
+export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSecim, duzenle, kayitliFirmalar, tumFirmalar, ekGonderici }: Props) {
   const oneriKayitlari = useMemo(
     () => [...kayitlar, ...araclar.map((s) => ({ firma: s.arac.firma, marka: s.arac.marka, gonderici: s.arac.gonderici }))],
     [kayitlar, araclar],
@@ -369,7 +371,7 @@ export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSec
       )}
       {duzenle && (islem?.tur === 'sil' || islem?.tur === 'aktar') && (
         <GelecekOnay
-          tur={islem.tur} kayit={islem.kayit} firmalar={kayitliFirmalar} bugun={bugun} duzenle={duzenle}
+          tur={islem.tur} kayit={islem.kayit} firmalar={tumFirmalar} bugun={bugun} duzenle={duzenle}
           onKapat={() => setIslem(null)} onBitti={bitti}
         />
       )}
