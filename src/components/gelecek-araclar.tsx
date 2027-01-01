@@ -205,7 +205,10 @@ interface Props {
 
 export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSecim, duzenle, kayitliFirmalar, tumFirmalar, ekGonderici }: Props) {
   const oneriKayitlari = useMemo(
-    () => [...kayitlar, ...araclar.map((s) => ({ firma: s.arac.firma, marka: s.arac.marka, gonderici: s.arac.gonderici }))],
+    () => [...kayitlar, ...araclar.map(({ arac: a }) => ({
+      firma: a.firma, marka: a.marka, gonderici: a.gonderici,
+      sasi: a.sasi, model: a.model, gtip: a.gtip, tseSablon: a.tseSablon, yakit: a.yakit, yakitTuru: a.yakitTuru,
+    }))],
     [kayitlar, araclar],
   )
   const [mesaj, setMesaj] = useState<{ hata: boolean; metin: string } | null>(null)

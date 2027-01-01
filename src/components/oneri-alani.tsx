@@ -6,17 +6,19 @@ import { oneriler, type Aday } from '@/lib/oneriler'
  * Serbest yazılan alan + altında görünen öneri listesi. Telefonda yerel `datalist` fark edilmediği için.
  * Liste dokununca, yazınca veya aşağı okla açılır; listede olmayan değer aynen kalır.
  */
-export function OneriAlani({ etiket, deger, onDegis, adaylar, className }: {
+export function OneriAlani({ etiket, deger, onDegis, adaylar, className, ara = oneriler }: {
   etiket: string
   deger: string
   onDegis: (deger: string) => void
-  adaylar: Aday[]
+  adaylar: (Aday & { aciklama?: string })[]
   className?: string
+  /** Süzme ve sıralama; verilmezse metin araması. */
+  ara?: (adaylar: (Aday & { aciklama?: string })[], deger: string) => (Aday & { aciklama?: string })[]
 }) {
   const id = useId()
   const [istek, setIstek] = useState(false)
   const [vurgu, setVurgu] = useState(-1)
-  const liste = istek ? oneriler(adaylar, deger) : []
+  const liste = istek ? ara(adaylar, deger) : []
   // Tek sonuç yazılanın kendisiyse gösterecek bir şey yok.
   const acik = liste.length > 0 && !(liste.length === 1 && liste[0].deger === deger)
 
@@ -69,6 +71,7 @@ export function OneriAlani({ etiket, deger, onDegis, adaylar, className }: {
                 onClick={() => sec(a)}
               >
                 {a.deger}
+                {a.aciklama && <span className="block text-xs text-muted-foreground">{a.aciklama}</span>}
               </li>
             ))}
           </ul>

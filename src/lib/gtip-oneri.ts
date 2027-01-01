@@ -1,0 +1,104 @@
+/**
+ * Gelecek araç formundaki GTİP önerisi ve otomatik dolum. Kaynak yalnız araç kayıtlarıdır
+ * (kaydın `gtip` alanı ya da TSE şablonundaki `tse-gtipNo`); hiçbir şey yazmaz.
+ */
+import { sasiTemizle } from './bicim'
+import { sade, type Aday } from './oneriler'
+import { gtipYakitCeliskisi } from './tse-hazirlik'
+
+export interface GtipKaynak {
+  sasi?: string
+  marka?: string
+  model?: string
+  gtip?: string
+  tseSablon?: Record<string, unknown>
+  yakit?: string
+  yakitTuru?: string
+}
+
+/** Noktasız 12 hane; eksik ya da okunamayan kod boş. Portaldaki `_gtipSadeceKod` gibi yalnız baştaki kod okunur. */
+export function gtipRakam(ham: unknown): string {
+  const m = String(ham ?? '').match(/^\s*(\d{4}(?:[.\s]?\d{2}){0,4})(?!\d)/)
+  const r = m ? m[1].replace(/\D/g, '') : ''
+  return r.length === 12 ? r : ''
+}
+
+export const gtipYaz = (rakam: string) => rakam.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$1.$2.$3.$4.$5')
+
+const anahtar = (s: unknown) => sade(String(s ?? '')).replace(/[^\p{L}\p{N}]/gu, '')
+
+export interface GtipAdayi extends Aday { aciklama: string }
+
+export interface GtipOnerisi {
+  /** Yalnız tek bir aday güvenliyse dolu. */
+  oto: { kod: string; ipucu: string } | null
+  /** Model eşleşenler, sonra aynı marka, sonra diğerleri. */
+  adaylar: GtipAdayi[]
+  /** Aynı marka+model için birden fazla kod: seçim kullanıcıya bırakılır. */
+  uyari: string
+}
+
+/** `kendi`: düzenlenen aracın kaydı. */
+export function gtipOnerisi(kaynaklar: GtipKaynak[], marka: string, model: string, kendi?: GtipKaynak): GtipOnerisi {
+  const ma = anahtar(marka)
+  const mo = anahtar(model)
+  const gorulen = new Set<string>()
+  interface Kod { sayi: number; model: number; marka: number; guvenli: number; adlar: Set<string> }
+  const kodlar = new Map<string, Kod>()
+  for (const k of kaynaklar) {
+    const kod = gtipRakam(k.gtip) || gtipRakam(k.tseSablon?.['tse-gtipNo'])
+    if (!kod) continue
+    // Aynı araç hem Gelecek hem Gelen listesinde olabilir.
+    const sasi = sasiTemizle(String(k.sasi ?? ''))
+    if (sasi) {
+      if (gorulen.has(sasi)) continue
+      gorulen.add(sasi)
+    }
+    const x = kodlar.get(kod) ?? { sayi: 0, model: 0, marka: 0, guvenli: 0, adlar: new Set<string>() }
+    kodlar.set(kod, x)
+    x.sayi++
+    const ad = [k.marka, k.model].filter(Boolean).join(' ').toUpperCase()
+    if (ad) x.adlar.add(ad)
+    if (ma && anahtar(k.marka) === ma) {
+      x.marka++
+      if (mo && anahtar(k.model) === mo) {
+        x.model++
+        const yakit = k.tseSablon?.['tse-yakitTuru'] || k.yakitTuru || k.yakit
+        if (!gtipYakitCeliskisi(kod, yakit)) x.guvenli++
+      }
+    }
+  }
+  const sirali = [...kodlar].sort(([a, x], [b, y]) => y.model - x.model || y.marka - x.marka || y.sayi - x.sayi || a.localeCompare(b))
+  const adaylar = sirali.map(([kod, x]) => {
+    const adlar = [...x.adlar]
+    const aciklama = x.model
+      ? `${[marka, model].join(' ').trim().toUpperCase()} · ${x.model} kayıt`
+      : `${adlar.slice(0, 2).join(', ')}${adlar.length > 2 ? '…' : ''} · ${x.sayi} kayıt`
+    return { deger: gtipYaz(kod), sayi: x.sayi, aciklama }
+  })
+
+  const kendiKod = gtipRakam(kendi?.tseSablon?.['tse-gtipNo'])
+  if (kendiKod && (!ma || anahtar(kendi?.marka) === ma) && (!mo || anahtar(kendi?.model) === mo)) {
+    const deger = gtipYaz(kendiKod)
+    return {
+      oto: { kod: deger, ipucu: 'Aracın TSE şablonundan geldi' },
+      adaylar: [{ deger, sayi: 1, aciklama: 'Aracın TSE şablonu' }, ...adaylar.filter((a) => a.deger !== deger)],
+      uyari: '',
+    }
+  }
+  const eslesen = sirali.filter(([, x]) => x.model)
+  const tek = eslesen.length === 1 && eslesen[0][1].guvenli === eslesen[0][1].model ? eslesen[0] : null
+  return {
+    oto: tek ? { kod: gtipYaz(tek[0]), ipucu: `${[marka, model].join(' ').trim().toUpperCase()} · ${tek[1].model} kayıttan geldi, kontrol edin` } : null,
+    adaylar,
+    uyari: eslesen.length > 1 ? `Bu model için ${eslesen.length} farklı GTİP var, listeden seçin.`
+      : eslesen.length && !tek ? 'Kayıtlardaki GTİP yakıt türüyle çelişiyor; otomatik doldurulmadı.' : '',
+  }
+}
+
+/** Noktalar ve boşluklar sayılmaz; listedeki bir kodun tamamı yazılıysa hepsi gösterilir. Sıra korunur. */
+export function gtipAra<T extends Aday>(adaylar: T[], arama: string): T[] {
+  const q = arama.replace(/[.\s]/g, '')
+  if (!q || adaylar.some((a) => a.deger === arama)) return adaylar.slice(0, 30)
+  return /^\d+$/.test(q) ? adaylar.filter((a) => a.deger.replace(/\./g, '').includes(q)).slice(0, 30) : []
+}

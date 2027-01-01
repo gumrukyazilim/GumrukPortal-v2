@@ -11,6 +11,7 @@ import {
 import { duzenlemeHatasi, gelecekDuzenle, kayittanGiris } from '@/lib/gelecek-islem'
 import type { GelecekArac } from '@/lib/tipler'
 import { sasiTemizle } from '@/lib/bicim'
+import { gtipAra, gtipOnerisi, type GtipKaynak } from '@/lib/gtip-oneri'
 import { ayir, gondericiAdaylari, sayilanAdaylar, type Gonderen } from '@/lib/oneriler'
 import { GondericiPaneli } from './gonderici-ekle'
 import { OneriAlani } from './oneri-alani'
@@ -18,7 +19,7 @@ import { OneriAlani } from './oneri-alani'
 const SECIM = 'h-8 w-full rounded-lg border border-input bg-background px-2 text-sm'
 
 /** Araç kayıtlarından önerilere giren alanlar. */
-export interface OneriKaydi { firma?: string; marka?: string; gonderici?: string }
+export interface OneriKaydi extends GtipKaynak { firma?: string; gonderici?: string }
 
 /** Ekleme ve düzenleme formu. `kayit` verilirse düzenler; açıldığı andaki kopyayla çalışır. */
 export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, duzenle, onKapat, onBitti }: {
@@ -38,6 +39,8 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
   const [silinmis, setSilinmis] = useState(false)
   const [mesgul, setMesgul] = useState(false)
   const [panel, setPanel] = useState(false)
+  // Kayıtta GTİP varsa ya da kullanıcı alana dokunduysa otomatik dolum yapılmaz.
+  const [gtipElle, setGtipElle] = useState(() => !!String(gorulen?.gtip ?? '').trim())
   const [eklendi, setEklendi] = useState('')
   const gondericiKutusu = useRef<HTMLDivElement>(null)
   const [listeler, setListeler] = useState<{ markalar: string[]; gonderenler: Gonderen[] }>({ markalar: [], gonderenler: [] })
@@ -59,18 +62,23 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
     gonderici: gondericiAdaylari([...ekGonderici, ...listeler.gonderenler], kayitlar.map((k) => k.gonderici)),
   }), [firmalar, kayitlar, ekGonderici, listeler])
 
+  const gtip = useMemo(() => gtipOnerisi(kayitlar, giris.marka, giris.model, gorulen), [kayitlar, giris.marka, giris.model, gorulen])
+  const oto = gtipElle ? null : gtip.oto
+  /** Ekranda görünen ve kaydedilen değerler. */
+  const son = oto ? { ...giris, gtip: oto.kod } : giris
+
   const kaydet = async (e?: FormEvent, silineniAc = false) => {
     e?.preventDefault()
     if (panel) return
-    const h = gorulen ? duzenlemeHatasi(gorulen, giris) : girisHatasi(giris)
+    const h = gorulen ? duzenlemeHatasi(gorulen, son) : girisHatasi(son)
     setHata(h ?? '')
     setSilinmis(false)
     if (h) return
     setMesgul(true)
     try {
       await duzenle((depo, kim) => (gorulen
-        ? gelecekDuzenle(depo, gorulen, giris, kim, firmalar)
-        : gelecekEkle(depo, giris, v2Id, kim, firmalar, silineniAc)))
+        ? gelecekDuzenle(depo, gorulen, son, kim, firmalar)
+        : gelecekEkle(depo, son, v2Id, kim, firmalar, silineniAc)))
       const ad = [giris.marka, giris.model].join(' ').trim().toUpperCase()
       onBitti(`${ad} ${gorulen ? 'güncellendi' : 'eklendi'}. Geri almak için Değişiklik Günlüğü'nü kullanın.`)
     } catch (x) {
@@ -145,7 +153,17 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
               />
             )}
             {!!eklendi && <p role="status" className="text-xs text-muted-foreground sm:col-span-2">Gönderici listeye eklendi: {eklendi}</p>}
-            {alan('gtip', 'GTİP (isteğe bağlı)', undefined, true)}
+            <div className="grid gap-1 sm:col-span-2">
+              <OneriAlani
+                etiket="GTİP (isteğe bağlı)" deger={son.gtip} adaylar={gtip.adaylar} ara={gtipAra}
+                onDegis={(v) => {
+                  setGtipElle(true)
+                  setGiris((g) => ({ ...g, gtip: v }))
+                }}
+              />
+              {oto && <p className="text-xs text-sky-700 dark:text-sky-300">{oto.ipucu}{gorulen ? '; kaydederseniz yazılır' : ''}.</p>}
+              {!son.gtip && gtip.uyari && <p className="text-xs text-amber-700 dark:text-amber-300">{gtip.uyari}</p>}
+            </div>
             <label className="grid gap-1 sm:col-span-2">
               <span className="text-xs text-muted-foreground">Not</span>
               <Textarea rows={2} value={giris.not} onChange={(e) => setGiris({ ...giris, not: e.target.value })} />
