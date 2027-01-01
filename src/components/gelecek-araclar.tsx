@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ClipboardCheck, Eye, EyeOff, FolderOpen, Landmark, Ship, Truck } from 'lucide-react'
+import { ArrowRight, CheckCircle2, ClipboardCheck, Eye, EyeOff, FolderOpen, Landmark, Pencil, Plus, Ship, Trash2, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import type { Duzenle } from '@/data/kaynak'
@@ -13,7 +13,9 @@ import { firmaListesi, TUM_FIRMALAR, type ListeSecimi } from '@/lib/sabitler'
 import type { GelecekArac } from '@/lib/tipler'
 import { Bolum, Satir } from './detay'
 import { FirmaSecimi } from './firma-secimi'
-import { GelecekEkle } from './gelecek-ekle'
+import { GelecekFormu } from './gelecek-ekle'
+import { GelecekOnay } from './gelecek-islem'
+import { gelecekDurumDegistir, sonrakiDurum } from '@/lib/gelecek-islem'
 import type { Gonderen } from '@/lib/oneriler'
 import { ListeTablosu, type Sutun } from './liste-tablosu'
 import { OzetKartlari } from './ozet-kartlari'
@@ -204,7 +206,9 @@ export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSec
     () => [...kayitlar, ...araclar.map((s) => ({ firma: s.arac.firma, marka: s.arac.marka, gonderici: s.arac.gonderici }))],
     [kayitlar, araclar],
   )
-  const [eklenen, setEklenen] = useState('')
+  const [mesaj, setMesaj] = useState<{ hata: boolean; metin: string } | null>(null)
+  const [islem, setIslem] = useState<{ tur: 'ekle' } | { tur: 'duzenle' | 'sil' | 'aktar'; kayit: GelecekArac } | null>(null)
+  const [mesgul, setMesgul] = useState(false)
   const [gelenler, setGelenler] = useState(false)
   const [seciliId, setSeciliId] = useState<string | null>(null)
   const [acik, setAcik] = useState(false)
@@ -225,24 +229,64 @@ export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSec
   const geciken = firmaninki.filter((s) => !s.geldi && s.kalan !== null && s.kalan < 0).length
   const secili = tumu.find((s) => s.id === seciliId)
 
+  const baslat = (yeni: NonNullable<typeof islem>) => {
+    setAcik(false)
+    setMesaj(null)
+    setIslem(yeni)
+  }
+  const bitti = (metin: string) => {
+    // Yeni ya da değişen kayıt açık filtrenin dışında kalmasın.
+    if (islem?.tur === 'ekle') onSecim({ firma: TUM_FIRMALAR, filtre: 'tumu', arama: '' })
+    setIslem(null)
+    setMesaj({ hata: false, metin })
+  }
+  const ilerlet = async (kayit: GelecekArac, durum: string) => {
+    if (!duzenle) return
+    setMesgul(true)
+    setMesaj(null)
+    try {
+      await duzenle((depo, kim) => gelecekDurumDegistir(depo, kayit, durum, kim))
+    } catch (e) {
+      setMesaj({ hata: true, metin: e instanceof Error ? e.message : String(e) })
+    }
+    setMesgul(false)
+  }
+
+  // Düzenle ve Sil ilk sütunda: telefonda sağdaki sütunlar ekran dışında kalır.
+  const sutunlar: Sutun<GelecekSatiri>[] = duzenle
+    ? SUTUNLAR.map((c, i) => (i ? c : {
+        ...c,
+        hucre: (s) => (
+          <div>
+            {c.hucre(s)}
+            <div className="mt-1.5 flex gap-2">
+              {([['duzenle', 'Düzenle', Pencil], ['sil', 'Sil', Trash2]] as const).map(([tur, ad, Ikon]) => (
+                <Button
+                  key={tur} type="button" variant="outline" size="icon" className="size-11 md:size-8"
+                  aria-label={`${aracAdi(s.kayit) || 'Araç'} ${ad.toLocaleLowerCase('tr')}`} title={ad}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    baslat({ tur, kayit: s.kayit })
+                  }}
+                >
+                  <Ikon />
+                </Button>
+              ))}
+            </div>
+          </div>
+        ),
+      }))
+    : SUTUNLAR
+
   return (
     <div className="grid grid-cols-1 gap-5">
       <SayfaBasligi baslik="Gelecek Araçlar" alt={`${tarihYaz(bugun)} itibarıyla${duzenle ? '' : ' · salt okunur'}`}>
         <div className="flex flex-wrap items-center gap-2">
-        {duzenle && (
-          <GelecekEkle
-            firmalar={kayitliFirmalar} kayitlar={oneriKayitlari} ekGonderici={ekGonderici} bugun={bugun} duzenle={duzenle}
-            onEklendi={(ad) => {
-              // Yeni kayıt açık filtrenin dışında kalmasın.
-              onSecim({ firma: TUM_FIRMALAR, filtre: 'tumu', arama: '' })
-              setEklenen(ad)
-            }}
-          />
-        )}
+        {duzenle && <Button type="button" onClick={() => baslat({ tur: 'ekle' })}><Plus /> Yeni Araç Ekle</Button>}
         <FirmaSecimi firmalar={firmalar} deger={secim.firma} onSec={(firma) => onSecim({ ...secim, firma })} />
         </div>
       </SayfaBasligi>
-      {eklenen && <p role="status" className="text-sm">{eklenen} eklendi. Geri almak için Değişiklik Günlüğü'nü kullanın.</p>}
+      {mesaj && <p role="status" className={mesaj.hata ? 'text-sm text-red-700 dark:text-red-300' : 'text-sm'}>{mesaj.metin}</p>}
       <OzetKartlari
         secili={secim.filtre}
         onSec={(filtre) => onSecim({ ...secim, filtre })}
@@ -259,7 +303,7 @@ export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSec
       <ListeTablosu
         ad="Gelecek araç kayıtları"
         satirlar={satirlar}
-        sutunlar={SUTUNLAR}
+        sutunlar={sutunlar}
         baslangic={{ id: 'tahmini', azalan: false }}
         arama={secim.arama}
         onArama={(arama) => onSecim({ ...secim, arama })}
@@ -293,8 +337,42 @@ export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSec
       <Sheet open={acik && !!secili} onOpenChange={setAcik}>
         <SheetContent className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md">
           {secili && <Detay satir={secili} />}
+          {secili && duzenle && (
+            <div className="grid grid-cols-2 gap-2 border-t p-3">
+              {mesaj?.hata && <p role="alert" className="col-span-2 text-sm text-red-700 dark:text-red-300">{mesaj.metin}</p>}
+              {!secili.geldi && sonrakiDurum(secili.kayit.durum) && (
+                <Button type="button" className="col-span-2 h-11" disabled={mesgul} onClick={() => void ilerlet(secili.kayit, sonrakiDurum(secili.kayit.durum)!)}>
+                  <ArrowRight /> Durumu ilerlet: {DURUM_AD[sonrakiDurum(secili.kayit.durum)!]}
+                </Button>
+              )}
+              {!secili.geldi && secili.kayit.durum === 'GÜMRÜKTE' && (
+                <Button type="button" className="col-span-2 h-11" disabled={mesgul} onClick={() => baslat({ tur: 'aktar', kayit: secili.kayit })}>
+                  <CheckCircle2 /> Geldi: Gelen Araçlar'a aktar
+                </Button>
+              )}
+              <Button type="button" variant="outline" className="h-11" disabled={mesgul} onClick={() => baslat({ tur: 'duzenle', kayit: secili.kayit })}>
+                <Pencil /> Düzenle
+              </Button>
+              <Button type="button" variant="destructive" className="h-11" disabled={mesgul} onClick={() => baslat({ tur: 'sil', kayit: secili.kayit })}>
+                <Trash2 /> Sil
+              </Button>
+            </div>
+          )}
         </SheetContent>
       </Sheet>
+      {duzenle && (islem?.tur === 'ekle' || islem?.tur === 'duzenle') && (
+        <GelecekFormu
+          kayit={islem.tur === 'duzenle' ? islem.kayit : undefined}
+          firmalar={kayitliFirmalar} kayitlar={oneriKayitlari} ekGonderici={ekGonderici} bugun={bugun} duzenle={duzenle}
+          onKapat={() => setIslem(null)} onBitti={bitti}
+        />
+      )}
+      {duzenle && (islem?.tur === 'sil' || islem?.tur === 'aktar') && (
+        <GelecekOnay
+          tur={islem.tur} kayit={islem.kayit} firmalar={kayitliFirmalar} bugun={bugun} duzenle={duzenle}
+          onKapat={() => setIslem(null)} onBitti={bitti}
+        />
+      )}
     </div>
   )
 }

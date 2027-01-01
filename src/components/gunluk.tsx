@@ -6,7 +6,7 @@ import { bedeller } from '@/lib/cari'
 import type { CariKaydi } from '@/lib/cari-yaz'
 import { geriAl, type DegisiklikKaydi } from '@/lib/duzenle'
 import { arsivGeriAl } from '@/lib/arsiv-kapat'
-import { gelecekGeriAl } from '@/lib/gelecek-ekle'
+import { gelecekGeriAl } from '@/lib/gelecek-islem'
 import { kiymetGeriAl } from '@/lib/kiymet-temizlik'
 import { hazirlikKaldir } from '@/lib/tse-hazirlik'
 import { degisiklikYazisi, DURUM_ADI, geriAlinabilir, gunlukDurumlari, type GunlukDurumu } from '@/lib/gunluk'
@@ -55,7 +55,7 @@ export function Gunluk({ gunluk, cariGunluk, duzenle }: {
   const satirlar: Satir[] = [
     ...Object.entries(gunluk).map(([id, k]): Satir => ({
       id, t: k.t, kim: k.kim, konu: k.degisen[0]?.yol === 'topluDilekce' ? 'Dilekçe' : `${k.arsiv ? `Firma arşivi ${k.arsiv.firma} ·` : k.kiymet ? 'Kıymet' : k.gelecek ? 'Gelecek araç' : 'Araç'} ${k.sasi}`, yazi: degisiklikYazisi(k), durum: arac[id],
-      geriAl: geriAlinabilir(k, arac[id]) && !['ihtilaf', 'topluDilekce'].includes(k.degisen[0]?.yol ?? '') ? 'arac' : null,
+      geriAl: geriAlinabilir(k, arac[id]) && !['ihtilaf', 'topluDilekce', 'gelecekAktar'].includes(k.degisen[0]?.yol ?? '') ? 'arac' : null,
       kiymet: !!k.kiymet,
       arsiv: !!k.arsiv,
       gelecek: !!k.gelecek,

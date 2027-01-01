@@ -33,6 +33,9 @@ export const yaz = (v: unknown) =>
 export const degisiklikYazisi = (k: DegisiklikKaydi) => k.degisen
   .filter((x) => !x.yol.startsWith('evraklerManuel/'))
   .map((x) => x.yol === 'gelecekEkle' ? (x.yeni ? `Gelecek araç eklendi: ${x.yeni}` : `Gelecek araç kaydı çıkarıldı: ${x.eski}`)
+    : x.yol === 'gelecekDuzenle' ? `Gelecek araç düzenlendi: ${k.aciklama ?? x.yeni}`
+    : x.yol === 'gelecekSil' ? `Gelecek araç ${x.yeni ? 'geri getirildi' : 'silindi'}: ${k.aciklama ?? ''}`
+    : x.yol === 'gelecekAktar' ? `Gelen Araçlar'a aktarıldı: ${k.aciklama ?? ''}`
     : x.yol === 'topluDilekce' ? `Toplu süre dilekçesi: ${x.yeni} · ${k.aciklama ?? ''}`
     : x.yol === 'kiymetSatiri' ? `Kıymet satırı: ${x.eski} → ${x.yeni}` : x.yol === 'ihtilaf' || x.yol === 'tseHazirlik'
     ? `${alanAdi(x.yol)}: ${x.eski ? 'var' : 'yok'} → ${x.yeni ? 'var' : 'yok'}`

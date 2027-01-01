@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { Duzenle } from '@/data/kaynak'
 import {
-  bosGiris, firmaCoz, GELECEK_DURUMLARI, gelecekEkle, girisHatasi, type GelecekGiris,
+  bosGiris, firmaCoz, GELECEK_DURUMLARI, gelecekEkle, girisHatasi, SilinmisSasi, type GelecekGiris,
 } from '@/lib/gelecek-ekle'
+import { duzenlemeHatasi, gelecekDuzenle, kayittanGiris } from '@/lib/gelecek-islem'
+import type { GelecekArac } from '@/lib/tipler'
 import { sasiTemizle } from '@/lib/bicim'
 import { gondericiAdaylari, sayilanAdaylar, type Gonderen } from '@/lib/oneriler'
 import { OneriAlani } from './oneri-alani'
@@ -17,24 +18,27 @@ const SECIM = 'h-8 w-full rounded-lg border border-input bg-background px-2 text
 /** Araç kayıtlarından önerilere giren alanlar. */
 export interface OneriKaydi { firma?: string; marka?: string; gonderici?: string }
 
-export function GelecekEkle({ firmalar, kayitlar, ekGonderici, bugun, duzenle, onEklendi }: {
+/** Ekleme ve düzenleme formu. `kayit` verilirse düzenler; açıldığı andaki kopyayla çalışır. */
+export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, duzenle, onKapat, onBitti }: {
+  kayit?: GelecekArac
   firmalar: string[]
   kayitlar: OneriKaydi[]
   ekGonderici: Gonderen[]
   bugun: Date
   duzenle: Duzenle
-  onEklendi: (ad: string) => void
+  onKapat: () => void
+  onBitti: (mesaj: string) => void
 }) {
-  const [acik, setAcik] = useState(false)
-  const [giris, setGiris] = useState<GelecekGiris>(() => bosGiris(bugun))
-  const [v2Id, setV2Id] = useState('')
+  const [gorulen] = useState(kayit)
+  const [giris, setGiris] = useState<GelecekGiris>(() => (gorulen ? kayittanGiris(gorulen) : bosGiris(bugun)))
+  const [v2Id] = useState(() => `v2-${crypto.randomUUID()}`)
   const [hata, setHata] = useState('')
+  const [silinmis, setSilinmis] = useState(false)
   const [mesgul, setMesgul] = useState(false)
   const [listeler, setListeler] = useState<{ markalar: string[]; gonderenler: Gonderen[] }>({ markalar: [], gonderenler: [] })
 
   // Portaldan alınan listeler büyük olduğu için yalnız form açılınca yüklenir; alınamazsa serbest yazım sürer.
   useEffect(() => {
-    if (!acik) return
     let iptal = false
     Promise.all([import('@/data/tse-markalar.json'), import('@/data/gondericiler.json')])
       .then(([m, g]) => { if (!iptal) setListeler({ markalar: m.default, gonderenler: g.default }) })
@@ -42,7 +46,7 @@ export function GelecekEkle({ firmalar, kayitlar, ekGonderici, bugun, duzenle, o
         // Öneriler yalnız geçmiş kayıtlardan gelir.
       })
     return () => { iptal = true }
-  }, [acik])
+  }, [])
 
   const adaylar = useMemo(() => ({
     firma: sayilanAdaylar(firmalar, kayitlar.map((k) => k.firma).filter((f) => f && firmalar.includes(f))),
@@ -50,26 +54,24 @@ export function GelecekEkle({ firmalar, kayitlar, ekGonderici, bugun, duzenle, o
     gonderici: gondericiAdaylari([...ekGonderici, ...listeler.gonderenler], kayitlar.map((k) => k.gonderici)),
   }), [firmalar, kayitlar, ekGonderici, listeler])
 
-  const ac = () => {
-    setGiris(bosGiris(bugun))
-    setV2Id(`v2-${crypto.randomUUID()}`)
-    setHata('')
-    setAcik(true)
-  }
-  const kaydet = async (e: FormEvent) => {
-    e.preventDefault()
-    const h = girisHatasi(giris)
+  const kaydet = async (e?: FormEvent, silineniAc = false) => {
+    e?.preventDefault()
+    const h = gorulen ? duzenlemeHatasi(gorulen, giris) : girisHatasi(giris)
     setHata(h ?? '')
+    setSilinmis(false)
     if (h) return
     setMesgul(true)
     try {
-      await duzenle((depo, kim) => gelecekEkle(depo, giris, v2Id, kim, firmalar))
-      setAcik(false)
-      onEklendi([giris.marka, giris.model].join(' ').trim().toUpperCase())
+      await duzenle((depo, kim) => (gorulen
+        ? gelecekDuzenle(depo, gorulen, giris, kim, firmalar)
+        : gelecekEkle(depo, giris, v2Id, kim, firmalar, silineniAc)))
+      const ad = [giris.marka, giris.model].join(' ').trim().toUpperCase()
+      onBitti(`${ad} ${gorulen ? 'güncellendi' : 'eklendi'}. Geri almak için Değişiklik Günlüğü'nü kullanın.`)
     } catch (x) {
       setHata(x instanceof Error ? x.message : String(x))
+      setSilinmis(x instanceof SilinmisSasi)
+      setMesgul(false)
     }
-    setMesgul(false)
   }
 
   const alan = (ad: keyof GelecekGiris, etiket: string, ek?: React.ComponentProps<'input'>, genis?: boolean) => (
@@ -82,16 +84,16 @@ export function GelecekEkle({ firmalar, kayitlar, ekGonderici, bugun, duzenle, o
   const sasi = sasiTemizle(giris.sasi)
 
   return (
-    <>
-      <Button type="button" onClick={ac}><Plus /> Yeni Araç Ekle</Button>
-      <Dialog open={acik} onOpenChange={(a) => { if (!mesgul) setAcik(a) }}>
+    <Dialog open onOpenChange={(a) => { if (!a && !mesgul) onKapat() }}>
         <DialogContent
           className="max-h-[92svh] overflow-y-auto sm:max-w-lg"
           // Açık öneri listesi varken Escape yalnız listeyi kapatır.
           onEscapeKeyDown={(e) => { if ((e.target as HTMLElement).getAttribute('aria-expanded') === 'true') e.preventDefault() }}
         >
-          <DialogTitle>Gelecek Araç Ekle</DialogTitle>
-          <DialogDescription>Firma ve marka zorunlu. Kayıt Gelecek Araçlar listesine eklenir.</DialogDescription>
+          <DialogTitle>{gorulen ? 'Gelecek Araç Düzenle' : 'Gelecek Araç Ekle'}</DialogTitle>
+          <DialogDescription>
+            {gorulen ? 'Yalnız değiştirdiğiniz alanlar yazılır.' : 'Firma ve marka zorunlu. Kayıt Gelecek Araçlar listesine eklenir.'}
+          </DialogDescription>
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => void kaydet(e)}>
             <OneriAlani className="sm:col-span-2" etiket="Firma *" deger={giris.firma} adaylar={adaylar.firma} onDegis={(v) => setGiris((g) => ({ ...g, firma: v }))} />
             {!!firma.ad && firma.yeni && <p className="text-xs text-amber-700 sm:col-span-2 dark:text-amber-300">Yeni firma olarak kaydedilecek: {firma.ad}</p>}
@@ -118,13 +120,17 @@ export function GelecekEkle({ firmalar, kayitlar, ekGonderici, bugun, duzenle, o
               <Textarea rows={2} value={giris.not} onChange={(e) => setGiris({ ...giris, not: e.target.value })} />
             </label>
             {hata && <p role="alert" className="text-sm text-red-700 sm:col-span-2 dark:text-red-300">{hata}</p>}
+            {silinmis && (
+              <Button type="button" variant="outline" className="sm:col-span-2" disabled={mesgul} onClick={() => void kaydet(undefined, true)}>
+                Silinenlerden çıkar ve ekle
+              </Button>
+            )}
             <div className="flex justify-end gap-2 sm:col-span-2">
-              <Button type="button" variant="ghost" onClick={() => setAcik(false)} disabled={mesgul}>Vazgeç</Button>
+              <Button type="button" variant="ghost" onClick={onKapat} disabled={mesgul}>Vazgeç</Button>
               <Button type="submit" disabled={mesgul}>{mesgul ? 'Kaydediliyor…' : 'Kaydet'}</Button>
             </div>
           </form>
         </DialogContent>
-      </Dialog>
-    </>
+    </Dialog>
   )
 }

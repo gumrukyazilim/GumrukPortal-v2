@@ -511,6 +511,28 @@ for (let i = 0; i < 4000; i++) {
   esit('gönderici listesi', d(liste.GondericiList), d(json('../src/data/gondericiler.json')), 'liste')
 }
 
+// Gelen Araçlar'a aktarım: portalın gerçek gelecekAracGeldi çıktısıyla aynı kayıt.
+{
+  const paket2 = await rolldown({ input: yol('../src/lib/gelecek-islem.ts') })
+  const hedef = yol('../node_modules/.tmp/karsilastir-gelecek.mjs')
+  await paket2.write({ file: hedef, format: 'esm' })
+  const { gelenKaydi } = await import(new URL('../node_modules/.tmp/karsilastir-gelecek.mjs', import.meta.url).href)
+  const kaynaklar = [
+    { firma: 'F A', marka: 'BMW', model: '320I', yil: '2026', renk: 'MAVİ', sasi: 'TESTAKTAR0000001', fatura: 45000.5, durum: 'GÜMRÜKTE', cikisUlke: 'Almanya' },
+    { firma: 'F A', marka: 'AUDI', model: '', yil: '2025', renk: '', sasi: 'TESTAKTAR0000002', fatura: 0, durum: 'GÜMRÜKTE', cikisUlke: '', gonderici: 'X', not: 'n', evrakLink: 'https://example.com/a', tseSablon: { 'tse-a': '1' }, tsePaket: { p: 1 }, cocUrl: 'u', hibritSinifi: 'h', taslak: true, tahminiGelis: '01.01.2027', gtip: '1' },
+  ]
+  for (const d of kaynaklar) {
+    const ortam = vm.createContext({ console, confirm: () => true, alert: () => {}, saveData: () => {} })
+    ortam.window = ortam
+    Object.assign(ortam, { gelecekData: [structuredClone(d)], declarationsData: [], firmData: {}, saveGelecekData: () => {}, renderGelecekTable: () => {},
+      formatTRDate: () => '05.01.2027' })
+    vm.runInContext(parca('window.gelecekAracGeldi = function', 'window.gelecekAracSil = async'), ortam)
+    ortam.gelecekAracGeldi(0)
+    const sirali = (x) => JSON.stringify(Object.keys(x).sort().map((a) => [a, x[a]]))
+    esit('aktarılan kayıt', sirali(JSON.parse(JSON.stringify(ortam.declarationsData[0]))), sirali(gelenKaydi(d, new Date(2027, 0, 5))), d.sasi)
+  }
+}
+
 console.log(`${sayi} karşılaştırma, ${farklar.length} fark`)
 if (farklar.length) {
   console.log(farklar.slice(0, 8))

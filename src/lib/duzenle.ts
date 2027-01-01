@@ -69,8 +69,14 @@ export interface DegisiklikKaydi {
   aciklama?: string
   /** Yalnız firma arşivindeki kayıtta yapılan değişiklik. */
   arsiv?: { firma: string }
-  /** Gelecek araç ekleme: geri almak için eklenen satırın tam hali. */
-  gelecek?: { satir: Record<string, unknown> }
+  /** Gelecek araç işlemi. `islem` yoksa eklemedir. `satir`: eklenen ya da işlemden önceki kayıt. */
+  gelecek?: {
+    islem?: 'ekle' | 'duzenle' | 'sil' | 'aktar'
+    satir: Record<string, unknown>
+    yeni?: Record<string, unknown>
+    /** İşlemden önceki `gelecekSilinen` işareti. */
+    isaret?: unknown
+  }
   /** Kıymet listesi temizliği: geri almak için satırların tam hali. */
   kiymet?: {
     sil?: { satir: Record<string, unknown>; sira: number }
@@ -87,8 +93,8 @@ export interface Etiket {
 export const sasiAnahtari = (s: unknown) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
 /** Depoya yazılabilecek yerler. Araç listelerinin tamamı hiçbir zaman yazılmaz (kıymet temizliği: kiymetIslem). */
-export const kayitYoluUygun = (yol: string) => /^(decl\/\d+|kiymet\/\d+|firm\/[^/.#$[\]]+\/\d+)$/.test(yol)
-export const yamaYoluUygun = (yol: string) => /^(_meta|v2Kayit\/[\w-]+(\/durum)?|v2CariKayit\/[\w-]+(\/durum)?|v2Etiket\/[A-Z0-9]+|v2TseHazirlik\/[A-Z0-9]+)$/.test(yol)
+export const kayitYoluUygun = (yol: string) => /^(decl\/\d+|kiymet\/\d+|firmNames\/\d+|firm\/[^/.#$[\]]+\/\d+)$/.test(yol)
+export const yamaYoluUygun = (yol: string) => /^(_meta|v2Kayit\/[\w-]+(\/durum)?|v2CariKayit\/[\w-]+(\/durum)?|v2Etiket\/[A-Z0-9]+|v2TseHazirlik\/[A-Z0-9]+|gelecekSilinen\/[A-Z0-9]+)$/.test(yol)
 
 function tarihUygun(v: Deger): boolean {
   if (v === '') return true
@@ -282,7 +288,7 @@ export function alanAdi(yol: string): string {
   if (yol === 'not') return 'Not'
   if (yol === 'evrak') return 'Evrak durumu'
   if (yol === 'tseHazirlik') return 'TSE hazırlık onayı'
-  if (yol === 'gelecekEkle') return 'Gelecek araç'
+  if (yol.startsWith('gelecek')) return 'Gelecek araç'
   if (yol === SABLON_GTIP) return 'TSE şablon GTİP'
   if (yol === EVRAK_SIRA) return 'Evrak sırası'
   if (EVRAK_GIZLI.test(yol)) return 'Evrak listesi'

@@ -1,5 +1,6 @@
 import { gunFarki, sasiTemizle, tarihOku } from './bicim'
 import type { AracSatiri } from './arac'
+import { imza } from './gelecek-ekle'
 import type { GelecekArac } from './tipler'
 
 export type GelecekFiltre = 'tumu' | 'YOLDA' | 'GÜMRÜKTE' | 'kontrol'
@@ -18,11 +19,16 @@ export function gelecekSatirlari(
   kayitlar: GelecekArac[], silinen: Record<string, unknown>, araclar: AracSatiri[], bugun: Date,
 ): GelecekSatiri[] {
   const gelen = new Set(araclar.map((s) => sasiTemizle(String(s.arac.sasi ?? ''))).filter(Boolean))
-  return kayitlar.flatMap((kayit, i) => {
+  // Kimlik sıra numarasına bağlanmaz: araya kayıt girince açık ayrıntı başka araca geçmesin.
+  const gorulen = new Map<string, number>()
+  return kayitlar.flatMap((kayit) => {
     const sasi = sasiTemizle(String(kayit.sasi ?? ''))
     if (sasi && silinen[sasi]) return []
     const tahmini = tarihOku(kayit.tahminiGelis)
-    return [{ id: `g${i}-${sasi}`, kayit, geldi: gelen.has(sasi), kalan: tahmini ? gunFarki(tahmini, bugun) : null }]
+    const taban = String(kayit.v2Id || sasi || imza(kayit))
+    const n = gorulen.get(taban) ?? 0
+    gorulen.set(taban, n + 1)
+    return [{ id: n ? `${taban}#${n}` : taban, kayit, geldi: gelen.has(sasi), kalan: tahmini ? gunFarki(tahmini, bugun) : null }]
   })
 }
 

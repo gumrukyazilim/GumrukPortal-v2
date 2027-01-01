@@ -13,6 +13,8 @@ async function yukle(ad) {
   return import(hedef.href)
 }
 const m = await yukle('gelecek-ekle')
+const i = await yukle('gelecek-islem')
+const gl = await yukle('gelecek')
 const d = await yukle('duzenle')
 
 const kopya = (x) => (x === undefined || x === null ? null : JSON.parse(JSON.stringify(x)))
@@ -32,12 +34,24 @@ function sahte(veri) {
       veri.gelecekData = kopya(s)
       return true
     },
+    async islem(y, fn) {
+      assert.ok(d.kayitYoluUygun(y), `yol: ${y}`)
+      fn(null)
+      const s = fn(kopya(oku(y)))
+      if (s === undefined || s === null) return false
+      const p = y.split('/')
+      const son = p.pop()
+      p.reduce((x, k) => (x[k] ??= {}), veri)[son] = kopya(s)
+      return true
+    },
     async guncelle(yama) {
       for (const [y, v] of Object.entries(yama)) {
         assert.ok(d.yamaYoluUygun(y), `yol: ${y}`)
         const p = y.split('/')
         const son = p.pop()
-        p.reduce((x, k) => (x[k] ??= {}), veri)[son] = kopya(v)
+        const ust = p.reduce((x, k) => (x[k] ??= {}), veri)
+        if (v === null) delete ust[son]
+        else ust[son] = kopya(v)
       }
     },
   }
@@ -95,8 +109,11 @@ assert.equal(depo.veri.v2Kayit, undefined, 'bilinen çakışma günlüğe düşm
 // Fark denetimi başka kayda dokunmaya izin vermez
 assert.ok(!m.gelecekFarkiUygun([eski], [satir, { ...eski, marka: 'X' }]))
 assert.ok(!m.gelecekFarkiUygun([eski], [satir, satir, eski]))
-assert.ok(!m.gelecekFarkiUygun([eski], []), 'v2 dışı kayıt silinemez')
+assert.ok(m.gelecekFarkiUygun([eski], []), 'tek (portal) kaydı silinebilir')
+assert.ok(!m.gelecekFarkiUygun([eski, satir], []), 'toplu silme yok')
+assert.ok(!m.gelecekFarkiUygun([eski], [eski]))
 assert.ok(!m.gelecekFarkiUygun([satir, eski], [{ ...eski, marka: 'X' }]))
+assert.ok(m.gelecekFarkiUygun([satir, eski], [satir, { ...eski, marka: 'X' }]))
 assert.ok(m.gelecekFarkiUygun([satir, eski], [eski]))
 
 // Geri alma
@@ -104,15 +121,121 @@ depo = sahte({ gelecekData: [eski] })
 const k1 = kim()
 await m.gelecekEkle(depo, giris(), 'v2-f', k1)
 assert.deepEqual(d.sonradanDegisen({ sasi: SASI }, Object.values(depo.veri.v2Kayit)), [])
-await m.gelecekGeriAl(depo, k1.kayitNo, kim())
+await i.gelecekGeriAl(depo, k1.kayitNo, kim())
 assert.deepEqual(depo.veri.gelecekData, [eski])
 assert.deepEqual(durumlar(depo), ['tamam', 'tamam'])
 assert.deepEqual(d.sonradanDegisen({ sasi: SASI }, Object.values(depo.veri.v2Kayit)), [])
 const k2 = kim()
 await m.gelecekEkle(depo, giris(), 'v2-g', k2)
 depo.veri.gelecekData[0].durum = 'TIRDA'
-await assert.rejects(m.gelecekGeriAl(depo, k2.kayitNo, kim()), /geri alınmadı/)
+await assert.rejects(i.gelecekGeriAl(depo, k2.kayitNo, kim()), /geri alınmadı/)
 assert.equal(depo.veri.gelecekData.length, 2)
+// Düzenle, durum, sil, aktar ve geri alma
+const portal = { firma: 'F A', marka: 'Audi', model: 'a4', sasi: 'TESTPORTAL000001', fatura: 'belirsiz 12', tahminiGelis: 'yakında', durum: 'GELİYOR', taslak: true,
+  eklenmeTarihi: '01.12.2026', tseSablon: { 'tse-a': '1' }, evrakLink: 'https://example.com/k' }
+const sasisiz = { firma: 'F A', marka: 'VW', model: 'GOLF', durum: 'YOLDA' }
+const taban = () => sahte({ gelecekData: kopya([portal, sasisiz]), decl: [{ sasi: 'TESTGELEN0000001' }], firm: { 'F A': [{ sasi: 'TESTARSIV0000001' }] }, firmNames: ['F A'] })
+const girisi = (ek) => ({ ...i.kayittanGiris(portal), ...ek })
+
+depo = taban()
+const e1 = kim()
+await i.gelecekDuzenle(depo, portal, girisi({ renk: 'siyah' }), e1, ['F A'])
+const duz = depo.veri.gelecekData[0]
+assert.deepEqual([duz.renk, duz.marka, duz.fatura, duz.tahminiGelis, duz.durum, duz.eklenmeTarihi, duz.taslak], ['SIYAH', 'Audi', 'belirsiz 12', 'yakında', 'GELİYOR', '01.12.2026', undefined])
+assert.deepEqual([duz.tseSablon, duz.evrakLink], [portal.tseSablon, portal.evrakLink])
+assert.deepEqual(depo.veri.gelecekData[1], sasisiz)
+await i.gelecekGeriAl(depo, e1.kayitNo, kim())
+assert.deepEqual(depo.veri.gelecekData[0], portal)
+await assert.rejects(i.gelecekDuzenle(depo, portal, girisi({ sasi: 'testgelen0000001' }), kim()), /Gelen Araçlar/)
+await assert.rejects(i.gelecekDuzenle(depo, portal, girisi({ marka: '' }), kim()), /zorunlu/)
+await assert.rejects(i.gelecekDuzenle(depo, { ...portal, model: 'eski hali' }, girisi({ renk: 'x' }), kim()), /değişmiş/)
+depo.araya = () => (depo.veri.gelecekData[0].not = 'ajan yazdı')
+await assert.rejects(i.gelecekDuzenle(depo, portal, girisi({ renk: 'x' }), kim()), /değişmiş/)
+assert.equal(depo.veri.gelecekData[0].renk, undefined)
+
+depo = taban()
+const d1 = kim()
+await i.gelecekDurumDegistir(depo, sasisiz, 'GÜMRÜKTE', d1)
+assert.deepEqual(depo.veri.gelecekData[1], { ...sasisiz, durum: 'GÜMRÜKTE' })
+await i.gelecekGeriAl(depo, d1.kayitNo, kim())
+assert.deepEqual(depo.veri.gelecekData[1], sasisiz)
+assert.deepEqual(['YÜKLENDI', 'TIRDA', 'YOLDA', 'GÜMRÜKTE', '?'].map(i.sonrakiDurum), ['TIRDA', 'YOLDA', 'GÜMRÜKTE', null, null])
+
+const S = portal.sasi
+depo = taban()
+const s1 = kim()
+await i.gelecekSil(depo, portal, s1)
+assert.deepEqual(depo.veri.gelecekData, [sasisiz])
+assert.equal(depo.veri.gelecekSilinen[S].cihaz, 'v2-web')
+await assert.rejects(m.gelecekEkle(depo, giris({ sasi: S }), 'v2-s', kim()), /silinmiş/)
+await i.gelecekGeriAl(depo, s1.kayitNo, kim())
+assert.deepEqual(depo.veri.gelecekData, [portal, sasisiz])
+assert.equal(depo.veri.gelecekSilinen?.[S] ?? null, null)
+// Silinmiş şasiyi onayla yeniden ekleme; geri alınca işaret de döner
+await i.gelecekSil(depo, portal, kim())
+const y1 = kim()
+await m.gelecekEkle(depo, giris({ sasi: S }), 'v2-t', y1, [], true)
+assert.equal(depo.veri.gelecekSilinen?.[S] ?? null, null)
+await i.gelecekGeriAl(depo, y1.kayitNo, kim())
+assert.ok(depo.veri.gelecekSilinen[S])
+// Araya değişiklik girerse silinmez ve işaret kalmaz
+depo = taban()
+depo.araya = () => (depo.veri.gelecekData[0].not = 'ajan yazdı')
+await assert.rejects(i.gelecekSil(depo, portal, kim()), /değişmiş/)
+assert.equal(depo.veri.gelecekData.length, 2)
+assert.equal(depo.veri.gelecekSilinen?.[S] ?? null, null)
+// Son kayıt ve şasisiz kayıt
+depo = sahte({ gelecekData: [sasisiz] })
+await i.gelecekSil(depo, sasisiz, kim())
+assert.deepEqual([depo.veri.gelecekData, depo.veri.gelecekSilinen], [[], undefined])
+
+const hazir = { ...portal, durum: 'GÜMRÜKTE', fatura: 10 }
+const aktarTabani = () => { const x = taban(); x.veri.gelecekData[0] = kopya(hazir); return x }
+depo = aktarTabani()
+const a1 = kim()
+await i.gelecekAktar(depo, hazir, a1)
+assert.deepEqual(depo.veri.gelecekData, [sasisiz])
+assert.deepEqual([depo.veri.decl['1'].sasi, depo.veri.decl['1'].evrak, depo.veri.decl['1'].tarih, depo.veri.decl['0'].sasi], [S, 'Açık', '05.01.2027', 'TESTGELEN0000001'])
+assert.equal(depo.veri.firm['F A']['1'].sasi, S)
+assert.equal(depo.veri.v2Kayit[a1.kayitNo].durum, 'tamam')
+await assert.rejects(i.gelecekGeriAl(depo, a1.kayitNo, kim()), /geri alınamaz/)
+assert.deepEqual(d.sonradanDegisen({ sasi: S }, Object.values(depo.veri.v2Kayit)), [])
+assert.ok(i.aktarmaHatasi(portal) && i.aktarmaHatasi({ ...hazir, sasi: '' }) && i.aktarmaHatasi({ ...hazir, firma: 'A.B' }))
+await assert.rejects(i.gelecekAktar(sahte({ gelecekData: [hazir], decl: [{ sasi: S }] }), hazir, kim()), /zaten/)
+await assert.rejects(i.gelecekAktar(sahte({ gelecekData: [hazir], firm: { 'F A': [{ sasi: S }] } }), hazir, kim()), /arşivinde/)
+depo = aktarTabani()
+const yeniFirma = { ...hazir, firma: 'YENİ FİRMA' }
+depo.veri.gelecekData[0] = kopya(yeniFirma)
+await i.gelecekAktar(depo, yeniFirma, kim())
+assert.deepEqual([depo.veri.firm['YENİ FİRMA']['0'].sasi, depo.veri.firmNames['1']], [S, 'YENİ FİRMA'])
+// Dolu sıraya yazılmaz; yarıda kalırsa kayıt kaybolmaz
+depo = aktarTabani()
+let ilk = true
+const asil = depo.islem
+depo.islem = async (y, fn) => {
+  if (ilk && y === 'decl/1') { ilk = false; depo.veri.decl[1] = { sasi: 'BASKASI000000001' } }
+  return asil(y, fn)
+}
+await i.gelecekAktar(depo, hazir, kim())
+assert.deepEqual([depo.veri.decl[1].sasi, depo.veri.decl['2'].sasi], ['BASKASI000000001', S])
+depo = aktarTabani()
+const asil2 = depo.islem
+depo.islem = async (y, fn) => (y.startsWith('firm/') ? false : asil2(y, fn))
+const a2 = kim()
+await assert.rejects(i.gelecekAktar(depo, hazir, a2), /tamamlanamadı/)
+assert.deepEqual([depo.veri.decl['1'].sasi, depo.veri.v2Kayit[a2.kayitNo].durum], [S, 'eksik'])
+
+// islem alanı olmayan eski günlük satırı ekleme sayılır
+depo = sahte({ gelecekData: [satir], v2Kayit: { es: { sasi: SASI, t: 1, kim: 'x', durum: 'tamam', degisen: [{ yol: 'gelecekEkle', eski: null, yeni: 'x' }], gelecek: { satir } } } })
+await i.gelecekGeriAl(depo, 'es', kim())
+assert.deepEqual(depo.veri.gelecekData, [])
+
+// Kimlik sıraya bağlı değil
+const idler = (l) => gl.gelecekSatirlari(l, {}, [], new Date(2027, 0, 5)).map((x) => x.id)
+assert.deepEqual(idler([satir, portal, sasisiz]).slice(1), idler([portal, sasisiz]))
+assert.equal(new Set(idler([sasisiz, sasisiz])).size, 2)
+console.log('Gelecek araç işlemleri: düzenleme, durum, silme, aktarım ve geri alma geçti.')
+
 // Öneri listeleri
 const o = await yukle('oneriler')
 const markalar = o.sayilanAdaylar(['AUDI', 'BMW', 'MINI', 'ŠKODA', 'MERCEDES-BENZ'], ['bmw', 'BMW', 'mini', 'Yeni Marka', '-', '', undefined])

@@ -1,5 +1,5 @@
 /**
- * Gelecek araç ekleme ve geri alma. Alanlar ve yazım biçimi portaldaki saveGelecekEntry ile aynıdır;
+ * Gelecek araç ekleme (düzenleme, silme, aktarım ve geri alma: gelecek-islem.ts). Alanlar ve yazım biçimi portaldaki saveGelecekEntry ile aynıdır;
  * tek ek, kaydı sonradan tanımaya yarayan `v2Id`. Portaldan farkı: aynı şasi varsa birleştirmez, reddeder.
  */
 import { sasiTemizle, tarihYaz } from './bicim'
@@ -82,31 +82,43 @@ export const gelecekListesi = (ham: unknown): GelecekArac[] =>
   (ham && typeof ham === 'object' ? (Object.values(ham) as (GelecekArac | null)[]) : []).filter((x): x is GelecekArac => !!x)
 
 /** Anahtar sırasından bağımsız karşılaştırma (Firebase anahtarları sıralı döndürür). */
-const imza = (x: unknown): string =>
+export const imza = (x: unknown): string =>
   x && typeof x === 'object'
     ? `{${Object.keys(x).sort().map((k) => `${k}:${imza((x as Record<string, unknown>)[k])}`).join(',')}}`
     : JSON.stringify(x) ?? ''
 
-/** Yalnız başa tek v2 kaydı eklemek ya da tek v2 kaydını çıkarmak serbest; diğerleri birebir kalır. */
+/** Her yazmada yalnız TEK kayıt eklenir, çıkarılır ya da değişir; diğerleri birebir ve aynı sırada kalır. */
 export function gelecekFarkiUygun(mevcut: unknown, yeni: unknown): boolean {
   if (!Array.isArray(yeni)) return false
-  const eski = gelecekListesi(mevcut)
-  const ayni = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((x, i) => imza(x) === imza(b[i]))
-  if (yeni.length === eski.length + 1) return !!yeni[0]?.v2Id && ayni(eski, yeni.slice(1))
-  const i = eski.findIndex((x, j) => imza(x) !== imza(yeni[j]))
-  return yeni.length === eski.length - 1 && i >= 0 && !!eski[i].v2Id && ayni(eski.filter((_, j) => j !== i), yeni)
+  const a = gelecekListesi(mevcut).map(imza)
+  const b = yeni.map(imza)
+  let on = 0
+  while (on < a.length && on < b.length && a[on] === b[on]) on++
+  let son = 0
+  while (son < a.length - on && son < b.length - on && a[a.length - 1 - son] === b[b.length - 1 - son]) son++
+  const cikan = a.length - on - son
+  const giren = b.length - on - son
+  return cikan <= 1 && giren <= 1 && cikan + giren > 0
 }
 
-const ayniSasi = (x: unknown, anahtar: string) =>
+export const ayniSasi = (x: unknown, anahtar: string) =>
   !!anahtar && sasiTemizle(String((x as { sasi?: unknown } | null)?.sasi ?? '')) === anahtar
 
-export async function gelecekEkle(depo: Depo, giris: GelecekGiris, v2Id: string, { kim, simdi, kayitNo }: Kim, firmalar: string[] = []) {
+/** Şasi silinenler listesinde: kullanıcı açıkça onaylarsa işaret kaldırılıp eklenir. */
+export class SilinmisSasi extends Error {
+  constructor() {
+    super('Bu şasi daha önce Gelecek Araçlar\'dan silinmiş. Yine de eklemek için onaylayın.')
+  }
+}
+
+export async function gelecekEkle(
+  depo: Depo, giris: GelecekGiris, v2Id: string, { kim, simdi, kayitNo }: Kim, firmalar: string[] = [], silineniAc = false,
+) {
   const satir = kayitKur(giris, v2Id, new Date(simdi), firmalar)
   const anahtar = sasiTemizle(String(satir.sasi))
+  const isaret = anahtar ? await depo.oku(`gelecekSilinen/${anahtar}`) : null
   if (anahtar) {
-    if (await depo.oku(`gelecekSilinen/${anahtar}`)) {
-      throw new Error('Bu şasi daha önce Gelecek Araçlar\'dan silinmiş. Yeniden eklemek için mevcut portalı kullanın.')
-    }
+    if (isaret && !silineniAc) throw new SilinmisSasi()
     if (gelecekListesi(await depo.oku('decl')).some((x) => ayniSasi(x, anahtar))) {
       throw new Error('Bu şasi Gelen Araçlar\'da kayıtlı; eklenmedi.')
     }
@@ -121,44 +133,20 @@ export async function gelecekEkle(depo: Depo, giris: GelecekGiris, v2Id: string,
   const gunluk: DegisiklikKaydi = {
     sasi: anahtar, t: simdi, kim, durum: 'basladi',
     degisen: [{ yol: GELECEK_GUNLUK_YOLU, eski: null, yeni: [satir.firma, satir.marka, satir.model].filter(Boolean).join(' ') }],
-    gelecek: { satir: satir as Record<string, unknown> },
+    gelecek: { islem: 'ekle', satir: satir as Record<string, unknown>, ...(isaret ? { isaret } : {}) },
   }
   await depo.guncelle({ [`v2Kayit/${kayitNo}`]: gunluk })
+  if (isaret) await depo.guncelle({ [`gelecekSilinen/${anahtar}`]: null })
   let red = ''
   // Çakışma denetimi işlemin içinde: evrak ajanı veya başka cihaz araya girmiş olabilir.
   const yazildi = await depo.gelecekIslem((mevcut) => {
     const liste = gelecekListesi(mevcut)
     red = cakisma(liste)
     return red ? undefined : [satir, ...liste]
-  })
+  }).catch(() => false)
   if (!yazildi) {
-    await depo.guncelle({ [`v2Kayit/${kayitNo}/durum`]: 'iptal' })
+    await depo.guncelle({ ...(isaret ? { [`gelecekSilinen/${anahtar}`]: isaret } : {}), [`v2Kayit/${kayitNo}/durum`]: 'iptal' })
     throw new Error(red || 'Kayıt yazılamadı; tekrar deneyin.')
-  }
-  await depo.guncelle({ _meta: { updatedAt: simdi, device: 'v2-web' }, [`v2Kayit/${kayitNo}/durum`]: 'tamam' })
-}
-
-/** Eklenen kaydı çıkarır; kayıt sonradan değişmiş ya da taşınmışsa vazgeçer. */
-export async function gelecekGeriAl(depo: Depo, id: string, { kim, simdi, kayitNo }: Kim) {
-  const k = (await depo.oku(`v2Kayit/${id}`)) as DegisiklikKaydi | null
-  const satir = k?.gelecek?.satir
-  if (!k || !satir || k.geriAlinan) throw new Error('Kayıt bulunamadı.')
-  await depo.guncelle({
-    [`v2Kayit/${kayitNo}`]: {
-      sasi: k.sasi, t: simdi, kim, durum: 'basladi', geriAlinan: id, gelecek: { satir },
-      degisen: k.degisen.map((d) => ({ yol: d.yol, eski: d.yeni ?? null, yeni: null })),
-    } satisfies DegisiklikKaydi,
-  })
-  const yazildi = await depo.gelecekIslem((mevcut) => {
-    // Boş önbellek: sunucuda veri varsa reddedilip gerçek listeyle yeniden çağrılır.
-    if (mevcut === null || mevcut === undefined) return null
-    const liste = gelecekListesi(mevcut)
-    const i = liste.findIndex((x) => x.v2Id === satir.v2Id)
-    return i >= 0 && imza(liste[i]) === imza(satir) ? liste.filter((_, j) => j !== i) : undefined
-  })
-  if (!yazildi) {
-    await depo.guncelle({ [`v2Kayit/${kayitNo}/durum`]: 'iptal' })
-    throw new Error('Kayıt sonradan değişmiş, aktarılmış veya silinmiş; geri alınmadı. Portaldan kontrol edin.')
   }
   await depo.guncelle({ _meta: { updatedAt: simdi, device: 'v2-web' }, [`v2Kayit/${kayitNo}/durum`]: 'tamam' })
 }
