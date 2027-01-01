@@ -4,6 +4,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword } from 'firebase/auth'
 import { get, getDatabase, onValue, ref } from 'firebase/database'
+import type { TarifeSatiri } from '@/lib/gtip-oneri'
 import type { Gonderen } from '@/lib/oneriler'
 import type { CariKaydi } from '@/lib/cari-yaz'
 import type { DegisiklikKaydi, Etiket } from '@/lib/duzenle'
@@ -123,6 +124,10 @@ export function araclariDinle(kok: string, bildir: (d: OkumaDurumu) => void): ()
     oturumuBirak()
   }
 }
+
+/** Veri kökünün dışındaki 87. fasıl tablosu; onaylı kullanıcı okur. Tek sefer, dinlenmez. */
+export const gtipTarifesiOku = async (): Promise<TarifeSatiri[]> =>
+  Object.values(((await get(ref(db, 'gtip/87'))).val() ?? {}) as Record<string, TarifeSatiri>).filter(Boolean)
 
 export async function girisYap(eposta: string, sifre: string): Promise<void> {
   await signInWithEmailAndPassword(auth, eposta, sifre)

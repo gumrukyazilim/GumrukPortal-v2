@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { YEDEK_TARIFE, type Tarifeler } from '@/lib/ardiye'
 import type { Depo } from '@/lib/duzenle'
+import type { TarifeSatiri } from '@/lib/gtip-oneri'
 import type { OkumaDurumu } from './firebase-oku'
 import { ornekDepo } from './ornek-depo'
-import { ornekAraclar, ornekCari, ornekFirmalar, ornekGelecek, ornekKiymet } from './ornek'
+import { ornekAraclar, ornekCari, ornekFirmalar, ornekGelecek, ornekKiymet, ORNEK_GTIP_TARIFESI } from './ornek'
 
 /**
  * Canlı adreste gerçek veri, diğer her yerde örnek veri açılır.
@@ -29,6 +30,17 @@ export const KAYNAK_ETIKET = CANLI ? 'Canlı veri' : FIREBASE ? 'Test verisi' : 
 
 const TARIFE_URL =
   'https://script.google.com/macros/s/AKfycbx8h2iVWt7A2bY80edWL5qvrRVPfuQIdtl5hCMM3bvWwkWcJuhB5Gbtm3I-CYIdQzTjkg/exec?action=tarifeGetir'
+
+let gtipTarifesi: Promise<TarifeSatiri[]> | null = null
+/** İlk isteyen okur, sonuç oturum boyunca saklanır; başarısız deneme saklanmaz. */
+export function gtipTarifesiOku(): Promise<TarifeSatiri[]> {
+  gtipTarifesi ??= (FIREBASE ? import('./firebase-oku').then((m) => m.gtipTarifesiOku()) : Promise.resolve(ORNEK_GTIP_TARIFESI))
+    .catch((hata: unknown) => {
+      gtipTarifesi = null
+      throw hata
+    })
+  return gtipTarifesi
+}
 
 export type VeriDurumu = OkumaDurumu | { tur: 'yukleniyor' }
 

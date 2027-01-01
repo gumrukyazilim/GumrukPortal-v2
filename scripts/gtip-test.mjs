@@ -60,4 +60,32 @@ assert.equal(m.gtipAra(liste, A).length, 2)
 assert.equal(m.gtipAra(liste, '870323199000').length, 2)
 assert.equal(m.gtipAra(liste, `${A} - açıklama`).length, 2)
 assert.equal(m.gtipAra(liste, 'abc').length, 0)
+// Tarife tablosu: başlıklar seçilemez, yarım açıklama başlıkla tamamlanır
+const tarife = m.tarifeHazirla([
+  { gtip: '87.03', tanim: 'Binek otomobilleri' },
+  { gtip: '8703.60', tanim: '- Hem içten yanmalı hem elektrikli:' },
+  { gtip: '8703.60.10.00.00', tanim: 'şarj edilenler) - - Yeni olanlar' },
+  { gtip: '8703.23.19.90.00', tanim: '- - - Diğerleri: 1500-1600' },
+  { gtip: '8701.10.00.00.00', tanim: 'Traktörler' },
+])
+assert.equal(tarife.size, 3)
+assert.equal(m.tarifeHazirla([{ gtip: '8703.23.19.11.00', tanim: '- Diğerleri : - - Binek:' }]).get('870323191100'), 'Diğerleri › Binek')
+assert.equal(tarife.get('870360100000'), 'Hem içten yanmalı hem elektrikli › şarj edilenler) › Yeni olanlar')
+assert.equal(tarife.get('870323199000'), 'Diğerleri: 1500-1600')
+// Tarife hiçbir zaman otomatik doldurmaz ve geçmişin sırasını değiştirmez; aynı kod tek satır
+assert.equal(m.gtipOnerisi([], 'BMW', 'X5', undefined, tarife).oto, null)
+const yalin = m.gtipOnerisi([k(), k({ gtip: B })], 'BMW', 'X5 xDrive50e')
+o = m.gtipOnerisi([k(), k({ gtip: B })], 'BMW', 'X5 xDrive50e', undefined, tarife)
+assert.deepEqual([o.oto, o.uyari], [yalin.oto, yalin.uyari])
+assert.deepEqual(o.adaylar.map((a) => a.deger), [A, B, '8701.10.00.00.00'])
+assert.deepEqual(o.adaylar.map((a) => !!a.yalnizTarife), [false, false, true])
+assert.match(o.adaylar[1].ek, /Yeni olanlar/)
+assert.equal(new Set(o.adaylar.map((a) => a.deger)).size, o.adaylar.length)
+// Arama: boşken yalnız geçmiş; kodda baştan, metinde açıklamadan
+assert.deepEqual(m.gtipAra(o.adaylar, '').map((a) => a.deger), [A, B])
+assert.deepEqual(m.gtipAra(o.adaylar, A).map((a) => a.deger), [A, B])
+assert.deepEqual(m.gtipAra(o.adaylar, '8701').map((a) => a.deger), ['8701.10.00.00.00'])
+assert.deepEqual(m.gtipAra(o.adaylar, '0110').map((a) => a.deger), [], 'tablo kodu ortadan aranmaz')
+assert.deepEqual(m.gtipAra(o.adaylar, 'traktor').map((a) => a.deger), ['8701.10.00.00.00'])
+assert.deepEqual(m.gtipAra(o.adaylar, 'elektrikli').map((a) => a.deger), [B])
 console.log('GTİP önerisi: kod okuma, eşleşme, çelişki ve arama geçti.')

@@ -1,6 +1,7 @@
 /**
- * Gelecek araç formundaki GTİP önerisi ve otomatik dolum. Kaynak yalnız araç kayıtlarıdır
- * (kaydın `gtip` alanı ya da TSE şablonundaki `tse-gtipNo`); hiçbir şey yazmaz.
+ * Gelecek araç formundaki GTİP önerisi ve otomatik dolum; hiçbir şey yazmaz. Otomatik dolum yalnız
+ * araç kayıtlarından yapılır (`gtip` ya da TSE şablonundaki `tse-gtipNo`). Tarife tablosu (`gtip/87`)
+ * marka/model bilmez: yalnız öneri, açıklama ve doğrulama içindir.
  */
 import { sasiTemizle } from './bicim'
 import { sade, type Aday } from './oneriler'
@@ -25,7 +26,26 @@ export const gtipYaz = (rakam: string) => rakam.replace(/^(\d{4})(\d\d)(\d\d)(\d
 
 const anahtar = (s: unknown) => sade(String(s ?? '')).replace(/[^\p{L}\p{N}]/gu, '')
 
-export interface GtipAdayi extends Aday { aciklama: string }
+export interface GtipAdayi extends Aday {
+  aciklama: string
+  /** Tarife tablosundaki açıklama. */
+  ek?: string
+  /** Yalnız tabloda olan, geçmişte kullanılmamış kod. */
+  yalnizTarife?: boolean
+}
+
+export interface TarifeSatiri { gtip?: string; tanim?: string }
+
+const temizTanim = (s: unknown) =>
+  String(s ?? '').replace(/^[\s\-–]+/, '').replace(/(?:\s*-){2,}\s*/g, ' › ').replace(/\s*:\s*›/g, ' ›').replace(/[\s:›]+$/, '').trim()
+
+/** Tam (12 haneli) kod → açıklama. 6 haneli başlık açıklamanın başına eklenir: alt satırlar yarım kalabiliyor. */
+export function tarifeHazirla(satirlar: TarifeSatiri[]): Map<string, string> {
+  const rakam = (s: TarifeSatiri) => String(s?.gtip ?? '').replace(/\D/g, '')
+  const basliklar = new Map(satirlar.filter((s) => rakam(s).length === 6).map((s) => [rakam(s), temizTanim(s.tanim)]))
+  return new Map(satirlar.filter((s) => rakam(s).length === 12)
+    .map((s) => [rakam(s), [basliklar.get(rakam(s).slice(0, 6)), temizTanim(s.tanim)].filter(Boolean).join(' › ')]))
+}
 
 export interface GtipOnerisi {
   /** Yalnız tek bir aday güvenliyse dolu. */
@@ -37,7 +57,9 @@ export interface GtipOnerisi {
 }
 
 /** `kendi`: düzenlenen aracın kaydı. */
-export function gtipOnerisi(kaynaklar: GtipKaynak[], marka: string, model: string, kendi?: GtipKaynak): GtipOnerisi {
+export function gtipOnerisi(
+  kaynaklar: GtipKaynak[], marka: string, model: string, kendi?: GtipKaynak, tarife: Map<string, string> = new Map(),
+): GtipOnerisi {
   const ma = anahtar(marka)
   const mo = anahtar(model)
   const gorulen = new Set<string>()
@@ -67,7 +89,7 @@ export function gtipOnerisi(kaynaklar: GtipKaynak[], marka: string, model: strin
     }
   }
   const sirali = [...kodlar].sort(([a, x], [b, y]) => y.model - x.model || y.marka - x.marka || y.sayi - x.sayi || a.localeCompare(b))
-  const adaylar = sirali.map(([kod, x]) => {
+  const adaylar: GtipAdayi[] = sirali.map(([kod, x]) => {
     const adlar = [...x.adlar]
     const aciklama = x.model
       ? `${[marka, model].join(' ').trim().toUpperCase()} · ${x.model} kayıt`
@@ -76,6 +98,18 @@ export function gtipOnerisi(kaynaklar: GtipKaynak[], marka: string, model: strin
   })
 
   const kendiKod = gtipRakam(kendi?.tseSablon?.['tse-gtipNo'])
+  /** Geçmiş sırası korunur; tabloda olanlara açıklama eklenir, kalan tablo kodları sona gelir. */
+  const tamamla = (gecmis: GtipAdayi[]): GtipAdayi[] => {
+    const var_ = new Set(gecmis.map((a) => gtipRakam(a.deger)))
+    return [
+      ...gecmis.map((a) => {
+        const ek = tarife.get(gtipRakam(a.deger))
+        return ek ? { ...a, ek } : a
+      }),
+      ...[...tarife].filter(([kod]) => !var_.has(kod))
+        .map(([kod, ek]) => ({ deger: gtipYaz(kod), sayi: 0, aciklama: 'Tarife tablosu', ek, yalnizTarife: true })),
+    ]
+  }
   if (kendiKod && (!ma || anahtar(kendi?.marka) === ma) && (!mo || anahtar(kendi?.model) === mo)) {
     const deger = gtipYaz(kendiKod)
     const celiski = !!gtipYakitCeliskisi(kendiKod, kendi?.tseSablon?.['tse-yakitTuru'])
@@ -85,7 +119,7 @@ export function gtipOnerisi(kaynaklar: GtipKaynak[], marka: string, model: strin
         kod: deger,
         ipucu: `Aracın TSE şablonundan geldi${baska ? '; bu modelin diğer kayıtlarında farklı GTİP de var, kontrol edin' : ''}`,
       },
-      adaylar: [{ deger, sayi: 1, aciklama: 'Aracın TSE şablonu' }, ...adaylar.filter((a) => a.deger !== deger)],
+      adaylar: tamamla([{ deger, sayi: 1, aciklama: 'Aracın TSE şablonu' }, ...adaylar.filter((a) => a.deger !== deger)]),
       uyari: celiski ? 'Şablondaki GTİP yakıt türüyle çelişiyor; otomatik doldurulmadı.' : '',
     }
   }
@@ -93,16 +127,25 @@ export function gtipOnerisi(kaynaklar: GtipKaynak[], marka: string, model: strin
   const tek = eslesen.length === 1 && eslesen[0][1].guvenli === eslesen[0][1].model ? eslesen[0] : null
   return {
     oto: tek ? { kod: gtipYaz(tek[0]), ipucu: `${[marka, model].join(' ').trim().toUpperCase()} · ${tek[1].model} kayıttan geldi, kontrol edin` } : null,
-    adaylar,
+    adaylar: tamamla(adaylar),
     uyari: eslesen.length > 1 ? `Bu model için ${eslesen.length} farklı GTİP var, listeden seçin.`
       : eslesen.length && !tek ? 'Kayıtlardaki GTİP yakıt türüyle çelişiyor; otomatik doldurulmadı.' : '',
   }
 }
 
-/** Noktalar ve boşluklar sayılmaz; listedeki bir kodun tamamı yazılıysa hepsi gösterilir. Sıra korunur. */
-export function gtipAra<T extends Aday>(adaylar: T[], arama: string): T[] {
+/**
+ * Boş alanda ve tam kod yazılıyken yalnız geçmiş kodlar. Rakam: geçmişte kodun içinde, tabloda başından
+ * aranır (noktalar sayılmaz). Harf içeren arama açıklamada yapılır. Sıra korunur.
+ */
+export function gtipAra<T extends Aday & { aciklama?: string; ek?: string; yalnizTarife?: boolean }>(adaylar: T[], arama: string): T[] {
   const q = arama.replace(/[.\s]/g, '')
-  // Tam kod (noktasız ya da "kod - açıklama") yazılıyken diğer seçenekler de görünür.
-  if (!q || gtipRakam(arama)) return adaylar.slice(0, 30)
-  return /^\d+$/.test(q) ? adaylar.filter((a) => a.deger.replace(/\./g, '').includes(q)).slice(0, 30) : []
+  if (!q || gtipRakam(arama)) return adaylar.filter((a) => !a.yalnizTarife).slice(0, 30)
+  if (/^\d+$/.test(q)) {
+    return adaylar.filter((a) => {
+      const kod = a.deger.replace(/\./g, '')
+      return a.yalnizTarife ? kod.startsWith(q) : kod.includes(q)
+    }).slice(0, 30)
+  }
+  const metin = sade(arama)
+  return metin.length < 3 ? [] : adaylar.filter((a) => sade(`${a.aciklama ?? ''} ${a.ek ?? ''}`).includes(metin)).slice(0, 30)
 }

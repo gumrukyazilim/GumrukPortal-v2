@@ -10,10 +10,10 @@ export function OneriAlani({ etiket, deger, onDegis, adaylar, className, ara = o
   etiket: string
   deger: string
   onDegis: (deger: string) => void
-  adaylar: (Aday & { aciklama?: string })[]
+  adaylar: (Aday & { aciklama?: string; ek?: string })[]
   className?: string
   /** Süzme ve sıralama; verilmezse metin araması. */
-  ara?: (adaylar: (Aday & { aciklama?: string })[], deger: string) => (Aday & { aciklama?: string })[]
+  ara?: (adaylar: (Aday & { aciklama?: string; ek?: string })[], deger: string) => (Aday & { aciklama?: string; ek?: string })[]
 }) {
   const id = useId()
   const [istek, setIstek] = useState(false)
@@ -72,6 +72,7 @@ export function OneriAlani({ etiket, deger, onDegis, adaylar, className, ara = o
               >
                 {a.deger}
                 {a.aciklama && <span className="block text-xs text-muted-foreground">{a.aciklama}</span>}
+                {a.ek && <span className="line-clamp-3 block text-xs text-muted-foreground">{a.ek}</span>}
               </li>
             ))}
           </ul>

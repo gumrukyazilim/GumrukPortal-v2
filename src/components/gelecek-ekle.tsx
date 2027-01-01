@@ -4,14 +4,14 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import type { Duzenle } from '@/data/kaynak'
+import { gtipTarifesiOku, type Duzenle } from '@/data/kaynak'
 import {
   bosGiris, firmaCoz, GELECEK_DURUMLARI, gelecekEkle, girisHatasi, SilinmisSasi, type GelecekGiris,
 } from '@/lib/gelecek-ekle'
 import { duzenlemeHatasi, gelecekDuzenle, kayittanGiris } from '@/lib/gelecek-islem'
 import type { GelecekArac } from '@/lib/tipler'
 import { sasiTemizle } from '@/lib/bicim'
-import { gtipAra, gtipOnerisi, type GtipKaynak } from '@/lib/gtip-oneri'
+import { gtipAra, gtipOnerisi, gtipRakam, tarifeHazirla, type GtipKaynak } from '@/lib/gtip-oneri'
 import { ayir, gondericiAdaylari, sayilanAdaylar, type Gonderen } from '@/lib/oneriler'
 import { GondericiPaneli } from './gonderici-ekle'
 import { OneriAlani } from './oneri-alani'
@@ -62,7 +62,17 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
     gonderici: gondericiAdaylari([...ekGonderici, ...listeler.gonderenler], kayitlar.map((k) => k.gonderici)),
   }), [firmalar, kayitlar, ekGonderici, listeler])
 
-  const gtip = useMemo(() => gtipOnerisi(kayitlar, giris.marka, giris.model, gorulen), [kayitlar, giris.marka, giris.model, gorulen])
+  // Tablo alınamazsa öneriler yalnız geçmiş kayıtlardan gelir.
+  const [tarife, setTarife] = useState(() => new Map<string, string>())
+  useEffect(() => {
+    let iptal = false
+    gtipTarifesiOku().then((s) => { if (!iptal) setTarife(tarifeHazirla(s)) }).catch(() => {})
+    return () => { iptal = true }
+  }, [])
+  const gtip = useMemo(
+    () => gtipOnerisi(kayitlar, giris.marka, giris.model, gorulen, tarife),
+    [kayitlar, giris.marka, giris.model, gorulen, tarife],
+  )
   const oto = gtipElle ? null : gtip.oto
   /** Ekranda görünen ve kaydedilen değerler. */
   const son = oto ? { ...giris, gtip: oto.kod } : giris
@@ -162,6 +172,9 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
                 }}
               />
               {oto && <p className="text-xs text-sky-700 dark:text-sky-300">{oto.ipucu}{gorulen ? '; kaydederseniz yazılır' : ''}.</p>}
+              {tarife.size > 0 && !!gtipRakam(son.gtip) && (tarife.has(gtipRakam(son.gtip))
+                ? <p className="text-xs break-words text-muted-foreground">Tarife: {tarife.get(gtipRakam(son.gtip))}</p>
+                : <p className="text-xs text-amber-700 dark:text-amber-300">Bu kod tarife tablosunda yok, kontrol edin.</p>)}
               {!son.gtip && gtip.uyari && <p className="text-xs text-amber-700 dark:text-amber-300">{gtip.uyari}</p>}
             </div>
             <label className="grid gap-1 sm:col-span-2">

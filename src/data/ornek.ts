@@ -174,3 +174,14 @@ export function ornekFirmalar(yonetici: boolean): { firmaAdlari: string[] | null
     firmaMeta: { [FIRMALAR[0]]: { vergiNo: '0000000000' }, [FIRMALAR[3]]: { tcNo: '00000000000' }, 'ARŞİV ÖRNEĞİ': { isArchived: true } },
   }
 }
+
+/** `gtip/87` tablosunun biçimi; metinler uydurma kısaltmalardır. */
+export const ORNEK_GTIP_TARIFESI = [
+  { gtip: '8701.10.00.00.00', tanim: 'Traktörler: - Tek akslı traktörler' },
+  { gtip: '8703.23', tanim: '- - - - Diğerleri : - - Silindir hacmi 1500-3000 cm3:' },
+  { gtip: '8703.23.19.11.00', tanim: '- - - - - Binek otomobilleri: - - - - - - 1500-1600 cm3' },
+  { gtip: '8703.23.19.90.00', tanim: '- - - - - Diğerleri' },
+  { gtip: '8703.60', tanim: 'Hem içten yanmalı hem elektrik motorlu, harici şarj edilen taşıtlar' },
+  { gtip: '8703.60.10.00.00', tanim: 'şarj edilenler) - - Yeni olanlar' },
+]
+
