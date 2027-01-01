@@ -165,7 +165,7 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
             {!!eklendi && <p role="status" className="text-xs text-muted-foreground sm:col-span-2">Gönderici listeye eklendi: {eklendi}</p>}
             <div className="grid gap-1 sm:col-span-2">
               <OneriAlani
-                etiket="GTİP (isteğe bağlı)" deger={son.gtip} adaylar={gtip.adaylar} ara={gtipAra}
+                etiket="GTİP (isteğe bağlı)" deger={son.gtip} adaylar={gtip.adaylar} ara={gtipAra} tamam={(v) => !!gtipRakam(v)}
                 onDegis={(v) => {
                   setGtipElle(true)
                   setGiris((g) => ({ ...g, gtip: v }))

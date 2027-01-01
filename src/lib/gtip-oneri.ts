@@ -39,12 +39,47 @@ export interface TarifeSatiri { gtip?: string; tanim?: string }
 const temizTanim = (s: unknown) =>
   String(s ?? '').replace(/^[\s\-–]+/, '').replace(/(?:\s*-){2,}\s*/g, ' › ').replace(/\s*:\s*›/g, ' ›').replace(/[\s:›]+$/, '').trim()
 
-/** Tam (12 haneli) kod → açıklama. 6 haneli başlık açıklamanın başına eklenir: alt satırlar yarım kalabiliyor. */
-export function tarifeHazirla(satirlar: TarifeSatiri[]): Map<string, string> {
+const parantezTam = (s: string) => s.split('(').length === s.split(')').length
+
+/**
+ * Tabloda metinler bir satır kaymış: "-" ile başlamayıp ilk ayraca kadar ")" ile biten parça ÖNCEKİ
+ * satırın sonudur ("… şarj edilenler hariç) - - Yeni olanlar"). Parça geri taşınır; yoksa şarj
+ * edilebilir hibritte "hariç" yazar. Kardeş satırlarda aynı parça tekrar eder; onlardan yalnız silinir.
+ */
+function kaymayiDuzelt(satirlar: TarifeSatiri[]): TarifeSatiri[] {
+  const sirali = satirlar.filter((s) => s?.gtip).map((s) => ({ gtip: String(s.gtip), tanim: String(s.tanim ?? '').trim() }))
+    .sort((a, b) => (a.gtip < b.gtip ? -1 : a.gtip > b.gtip ? 1 : 0))
+  sirali.forEach((s, i) => {
+    const m = i ? s.tanim.match(/^([^-].*?\))(?=\s+-|$)/) : null
+    if (!m) return
+    const oncekiYarim = !parantezTam(sirali[i - 1].tanim)
+    // Eksiksiz bir parantez yalnız önceki satır yarımken ona aittir.
+    if (!oncekiYarim && parantezTam(m[1])) return
+    if (oncekiYarim) sirali[i - 1].tanim += ` ${m[1]}`
+    s.tanim = s.tanim.slice(m[1].length).trim()
+  })
+  return sirali
+}
+
+/**
+ * Tam (12 haneli) kod → açıklama; 6 haneli başlık başa eklenir. Düzeltmeden sonra parantezi hâlâ
+ * bozuk kalan açıklama gösterilmez: yanlış açıklamadan boşu iyidir.
+ */
+export function tarifeHazirla(ham: TarifeSatiri[]): Map<string, string> {
+  const satirlar = kaymayiDuzelt(ham)
   const rakam = (s: TarifeSatiri) => String(s?.gtip ?? '').replace(/\D/g, '')
   const basliklar = new Map(satirlar.filter((s) => rakam(s).length === 6).map((s) => [rakam(s), temizTanim(s.tanim)]))
   return new Map(satirlar.filter((s) => rakam(s).length === 12)
-    .map((s) => [rakam(s), [basliklar.get(rakam(s).slice(0, 6)), temizTanim(s.tanim)].filter(Boolean).join(' › ')]))
+    .map((s) => {
+      const metin = [basliklar.get(rakam(s).slice(0, 6)), temizTanim(s.tanim)].filter(Boolean).join(' › ')
+      return [rakam(s), parantezTam(metin) ? metin : '']
+    }))
+}
+
+/** Listede ayırt edici son parça ("Yeni olanlar") kesilmesin diye başa alınır. */
+const sonuBasa = (s: string) => {
+  const p = s.split(' › ')
+  return p.length > 1 ? `${p.at(-1)} — ${p.slice(0, -1).join(' › ')}` : s
 }
 
 export interface GtipOnerisi {
@@ -104,10 +139,10 @@ export function gtipOnerisi(
     return [
       ...gecmis.map((a) => {
         const ek = tarife.get(gtipRakam(a.deger))
-        return ek ? { ...a, ek } : a
+        return ek ? { ...a, ek: sonuBasa(ek) } : a
       }),
       ...[...tarife].filter(([kod]) => !var_.has(kod))
-        .map(([kod, ek]) => ({ deger: gtipYaz(kod), sayi: 0, aciklama: 'Tarife tablosu', ek, yalnizTarife: true })),
+        .map(([kod, ek]) => ({ deger: gtipYaz(kod), sayi: 0, aciklama: 'Tarife tablosu', ek: sonuBasa(ek), yalnizTarife: true })),
     ]
   }
   if (kendiKod && (!ma || anahtar(kendi?.marka) === ma) && (!mo || anahtar(kendi?.model) === mo)) {

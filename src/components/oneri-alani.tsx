@@ -6,12 +6,14 @@ import { oneriler, type Aday } from '@/lib/oneriler'
  * Serbest yazılan alan + altında görünen öneri listesi. Telefonda yerel `datalist` fark edilmediği için.
  * Liste dokununca, yazınca veya aşağı okla açılır; listede olmayan değer aynen kalır.
  */
-export function OneriAlani({ etiket, deger, onDegis, adaylar, className, ara = oneriler }: {
+export function OneriAlani({ etiket, deger, onDegis, adaylar, className, ara = oneriler, tamam }: {
   etiket: string
   deger: string
   onDegis: (deger: string) => void
   adaylar: (Aday & { aciklama?: string; ek?: string })[]
   className?: string
+  /** Yazılan değer eksiksizse liste kapanır (alttaki düğmeleri örtmesin); dokununca yine açılır. */
+  tamam?: (deger: string) => boolean
   /** Süzme ve sıralama; verilmezse metin araması. */
   ara?: (adaylar: (Aday & { aciklama?: string; ek?: string })[], deger: string) => (Aday & { aciklama?: string; ek?: string })[]
 }) {
@@ -53,7 +55,7 @@ export function OneriAlani({ etiket, deger, onDegis, adaylar, className, ara = o
           autoComplete="off" value={deger}
           onChange={(e) => {
             onDegis(e.target.value)
-            setIstek(true)
+            setIstek(!tamam?.(e.target.value))
             setVurgu(-1)
           }}
           onClick={() => setIstek(true)} onBlur={kapat} onKeyDown={tus}

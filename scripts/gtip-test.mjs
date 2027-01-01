@@ -69,8 +69,21 @@ const tarife = m.tarifeHazirla([
   { gtip: '8701.10.00.00.00', tanim: 'Traktörler' },
 ])
 assert.equal(tarife.size, 3)
+// Gerçek tablodaki kayma: parantezli parça önceki satıra aittir
+const kaymis = m.tarifeHazirla([
+  { gtip: '8703.50.00.00.00', tanim: 'bağlanarak şarj edilenler hariç) - Diğer taşıtlar (Hem sıkıştırma ateşlemeli motorlu' },
+  { gtip: '8703.60', tanim: '(Harici bir güç kaynağına bağlanarak şarj edilenler hariç) - Diğer taşıtlar (Hem kıvılcım ateşlemeli hem de' },
+  { gtip: '8703.60.10.00.00', tanim: 'bağlanarak şarj edilenler) - - Yeni olanlar' },
+  { gtip: '8703.60.90.00.00', tanim: 'bağlanarak şarj edilenler) - - Kullanılmış olanlar' },
+  { gtip: '8703.40', tanim: '- Diğer taşıtlar (Hem kıvılcım ateşlemeli hem de' },
+  { gtip: '8703.40.10.00.00', tanim: 'bağlanarak şarj edilenler hariç) - - Yeni olanlar' },
+])
+assert.equal(kaymis.get('870360100000'), 'Diğer taşıtlar (Hem kıvılcım ateşlemeli hem de bağlanarak şarj edilenler) › Yeni olanlar')
+assert.doesNotMatch(kaymis.get('870360900000'), /hariç/)
+assert.match(kaymis.get('870340100000'), /hariç\) › Yeni olanlar/)
+assert.equal(kaymis.get('870350000000'), '', 'kaynakta eksik kalan metin gösterilmez')
 assert.equal(m.tarifeHazirla([{ gtip: '8703.23.19.11.00', tanim: '- Diğerleri : - - Binek:' }]).get('870323191100'), 'Diğerleri › Binek')
-assert.equal(tarife.get('870360100000'), 'Hem içten yanmalı hem elektrikli › şarj edilenler) › Yeni olanlar')
+assert.equal(tarife.get('870360100000'), 'Hem içten yanmalı hem elektrikli › Yeni olanlar')
 assert.equal(tarife.get('870323199000'), 'Diğerleri: 1500-1600')
 // Tarife hiçbir zaman otomatik doldurmaz ve geçmişin sırasını değiştirmez; aynı kod tek satır
 assert.equal(m.gtipOnerisi([], 'BMW', 'X5', undefined, tarife).oto, null)
@@ -79,7 +92,7 @@ o = m.gtipOnerisi([k(), k({ gtip: B })], 'BMW', 'X5 xDrive50e', undefined, tarif
 assert.deepEqual([o.oto, o.uyari], [yalin.oto, yalin.uyari])
 assert.deepEqual(o.adaylar.map((a) => a.deger), [A, B, '8701.10.00.00.00'])
 assert.deepEqual(o.adaylar.map((a) => !!a.yalnizTarife), [false, false, true])
-assert.match(o.adaylar[1].ek, /Yeni olanlar/)
+assert.match(o.adaylar[1].ek, /^Yeni olanlar — /)
 assert.equal(new Set(o.adaylar.map((a) => a.deger)).size, o.adaylar.length)
 // Arama: boşken yalnız geçmiş; kodda baştan, metinde açıklamadan
 assert.deepEqual(m.gtipAra(o.adaylar, '').map((a) => a.deger), [A, B])
