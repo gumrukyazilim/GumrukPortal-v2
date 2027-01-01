@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { Duzenle } from '@/data/kaynak'
 import {
-  bosGiris, firmaTemizle, GELECEK_DURUMLARI, gelecekEkle, girisHatasi, type GelecekGiris,
+  bosGiris, firmaCoz, GELECEK_DURUMLARI, gelecekEkle, girisHatasi, type GelecekGiris,
 } from '@/lib/gelecek-ekle'
 import { sasiTemizle } from '@/lib/bicim'
 
@@ -37,7 +37,7 @@ export function GelecekEkle({ firmalar, bugun, duzenle, onEklendi }: {
     if (h) return
     setMesgul(true)
     try {
-      await duzenle((depo, kim) => gelecekEkle(depo, giris, v2Id, kim))
+      await duzenle((depo, kim) => gelecekEkle(depo, giris, v2Id, kim, firmalar))
       setAcik(false)
       onEklendi([giris.marka, giris.model].join(' ').trim().toUpperCase())
     } catch (x) {
@@ -52,8 +52,7 @@ export function GelecekEkle({ firmalar, bugun, duzenle, onEklendi }: {
       <Input value={giris[ad]} onChange={(e) => setGiris({ ...giris, [ad]: e.target.value })} autoComplete="off" {...ek} />
     </label>
   )
-  const firma = firmaTemizle(giris.firma).toUpperCase()
-  const yeniFirma = !!firma && !firmalar.some((f) => f.toUpperCase() === firma)
+  const firma = firmaCoz(giris.firma, firmalar)
   const sasi = sasiTemizle(giris.sasi)
 
   return (
@@ -66,7 +65,8 @@ export function GelecekEkle({ firmalar, bugun, duzenle, onEklendi }: {
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => void kaydet(e)}>
             {alan('firma', 'Firma *', { list: 'gelecek-firmalar' }, true)}
             <datalist id="gelecek-firmalar">{firmalar.map((f) => <option key={f} value={f} />)}</datalist>
-            {yeniFirma && <p className="text-xs text-amber-700 sm:col-span-2 dark:text-amber-300">Bu adla kayıtlı firma yok; yazdığınız gibi kaydedilecek.</p>}
+            {!!firma.ad && firma.yeni && <p className="text-xs text-amber-700 sm:col-span-2 dark:text-amber-300">Yeni firma olarak kaydedilecek: {firma.ad}</p>}
+            {!!firma.ad && !firma.yeni && firma.ad !== giris.firma && <p className="text-xs text-muted-foreground sm:col-span-2">Kayıtlı firma: {firma.ad}</p>}
             {alan('marka', 'Marka *')}
             {alan('model', 'Model')}
             {alan('yil', 'Yıl', { inputMode: 'numeric' })}

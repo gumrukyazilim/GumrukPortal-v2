@@ -222,6 +222,7 @@ export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSec
   return (
     <div className="grid grid-cols-1 gap-5">
       <SayfaBasligi baslik="Gelecek Araçlar" alt={`${tarihYaz(bugun)} itibarıyla${duzenle ? '' : ' · salt okunur'}`}>
+        <div className="flex flex-wrap items-center gap-2">
         {duzenle && (
           <GelecekEkle
             firmalar={kayitliFirmalar} bugun={bugun} duzenle={duzenle}
@@ -233,6 +234,7 @@ export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSec
           />
         )}
         <FirmaSecimi firmalar={firmalar} deger={secim.firma} onSec={(firma) => onSecim({ ...secim, firma })} />
+        </div>
       </SayfaBasligi>
       {eklenen && <p role="status" className="text-sm">{eklenen} eklendi. Geri almak için Değişiklik Günlüğü'nü kullanın.</p>}
       <OzetKartlari

@@ -35,6 +35,17 @@ export const bosGiris = (bugun: Date): GelecekGiris => ({
 /** Portaldaki sanitizeFirmaAdi: Firebase anahtarında yasak karakterler boşluk olur. */
 export const firmaTemizle = (ad: string) => ad.replace(/[./#$[\]\\]/g, ' ').replace(/\s+/g, ' ').trim()
 
+/**
+ * Yazılan adı kayıtlı firmaya bağlar; kayıtlı ad AYNEN döner (portal araç gelince `firmData[ad]` arar).
+ * Büyük/küçük harf ve İ/I farkı sayılmaz. Kayıtlı değilse Türkçe büyük harfli temiz ad.
+ */
+export function firmaCoz(ad: string, firmalar: string[]): { ad: string; yeni: boolean } {
+  const temiz = firmaTemizle(ad)
+  const sade = (x: string) => firmaTemizle(x).toLocaleUpperCase('tr').replace(/İ/g, 'I')
+  const bulunan = firmalar.find((f) => f === temiz) ?? (temiz ? firmalar.find((f) => sade(f) === sade(temiz)) : undefined)
+  return bulunan === undefined ? { ad: temiz.toLocaleUpperCase('tr'), yeni: true } : { ad: bulunan, yeni: false }
+}
+
 /** "45.000,50" ya da "45000,50" veya "45000.50"; anlaşılmayan yazım null (sessizce 0 yazılmaz). */
 export function faturaOku(ham: string): number | null {
   const s = ham.trim()
@@ -54,13 +65,13 @@ export function girisHatasi(g: GelecekGiris): string | null {
   return null
 }
 
-export function kayitKur(g: GelecekGiris, v2Id: string, bugun: Date): GelecekArac {
+export function kayitKur(g: GelecekGiris, v2Id: string, bugun: Date, firmalar: string[] = []): GelecekArac {
   const hata = girisHatasi(g)
   if (hata) throw new Error(hata)
   const t = (s: string) => s.trim()
   const buyuk = (s: string) => s.trim().toUpperCase()
   return {
-    firma: firmaTemizle(g.firma).toUpperCase(), marka: buyuk(g.marka), model: buyuk(g.model), yil: t(g.yil),
+    firma: firmaCoz(g.firma, firmalar).ad, marka: buyuk(g.marka), model: buyuk(g.model), yil: t(g.yil),
     renk: buyuk(g.renk), sasi: buyuk(g.sasi), fatura: faturaOku(g.fatura) ?? 0, cikisUlke: t(g.cikisUlke),
     tahminiGelis: g.tahminiGelis.split('-').reverse().join('.'), gonderici: t(g.gonderici), gtip: t(g.gtip),
     durum: g.durum, not: t(g.not), eklenmeTarihi: tarihYaz(bugun), v2Id,
@@ -89,8 +100,8 @@ export function gelecekFarkiUygun(mevcut: unknown, yeni: unknown): boolean {
 const ayniSasi = (x: unknown, anahtar: string) =>
   !!anahtar && sasiTemizle(String((x as { sasi?: unknown } | null)?.sasi ?? '')) === anahtar
 
-export async function gelecekEkle(depo: Depo, giris: GelecekGiris, v2Id: string, { kim, simdi, kayitNo }: Kim) {
-  const satir = kayitKur(giris, v2Id, new Date(simdi))
+export async function gelecekEkle(depo: Depo, giris: GelecekGiris, v2Id: string, { kim, simdi, kayitNo }: Kim, firmalar: string[] = []) {
+  const satir = kayitKur(giris, v2Id, new Date(simdi), firmalar)
   const anahtar = sasiTemizle(String(satir.sasi))
   if (anahtar) {
     if (await depo.oku(`gelecekSilinen/${anahtar}`)) {

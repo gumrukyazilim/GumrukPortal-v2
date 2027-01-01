@@ -59,6 +59,13 @@ assert.deepEqual(['', '45000', '45000,5', '45000.50', '1.250.000', 'abc', '1,000
 assert.ok(m.girisHatasi(giris({ marka: ' ' })) && m.girisHatasi(giris({ firma: '..' })) && m.girisHatasi(giris({ sasi: '12' })))
 assert.equal(m.girisHatasi(giris({ sasi: '' })), null)
 
+// Küçük harf ya da İ/I farkı ikinci firma açmaz; kayıtlı ad aynen kullanılır.
+const FIRMALAR = ['FF OTOMOTİV', 'Deneme Motors', 'KARABAYIR']
+assert.deepEqual(['ff otomotiv', 'FF OTOMOTIV', 'deneme motors', 'karabayir'].map((x) => m.firmaCoz(x, FIRMALAR).ad), ['FF OTOMOTİV', 'FF OTOMOTİV', 'Deneme Motors', 'KARABAYIR'])
+assert.deepEqual(m.firmaCoz('yeni firma', FIRMALAR), { ad: 'YENİ FİRMA', yeni: true })
+assert.equal(m.firmaCoz('ABI', ['ABİ', 'ABI']).ad, 'ABI')
+assert.equal(m.kayitKur(giris({ firma: 'ff otomotiv', marka: 'audi' }), 'v2-x', new Date(2027, 0, 5), FIRMALAR).firma, 'FF OTOMOTİV')
+
 const eski = { sasi: 'TESTGELECEK000009', marka: 'AUDI', durum: 'YOLDA' }
 for (const liste of [undefined, [eski], { 0: eski, 2: { ...eski, sasi: 'X2' } }]) {
   const depo = sahte({ gelecekData: kopya(liste) ?? undefined })
