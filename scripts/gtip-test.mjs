@@ -82,9 +82,22 @@ assert.equal(kaymis.get('870360100000'), 'Diğer taşıtlar (Hem kıvılcım ate
 assert.doesNotMatch(kaymis.get('870360900000'), /hariç/)
 assert.match(kaymis.get('870340100000'), /hariç\) › Yeni olanlar/)
 assert.equal(kaymis.get('870350000000'), '', 'kaynakta eksik kalan metin gösterilmez')
-assert.equal(m.tarifeHazirla([{ gtip: '8703.23.19.11.00', tanim: '- Diğerleri : - - Binek:' }]).get('870323191100'), 'Diğerleri › Binek')
+assert.equal(m.tarifeHazirla([{ gtip: '8703.23.19.11.00', tanim: '- Diğerleri : - - Binek:' }]).get('870323191100'), 'Diğerleri › Binek › Yeni olanlar')
 assert.equal(tarife.get('870360100000'), 'Hem içten yanmalı hem elektrikli › Yeni olanlar')
-assert.equal(tarife.get('870323199000'), 'Diğerleri: 1500-1600')
+assert.equal(tarife.get('870323199000'), 'Diğerleri: 1500-1600 › Yeni olanlar')
+// Yeni/kullanılmış kod yapısından gelir; tire düzeyi önceki grubun başlığını ayıklar
+const duzey = m.tarifeHazirla([
+  { gtip: '8703.23.19.11.00', tanim: '- - - - - Binek otomobilleri: - - - - - - 1500-1600 cm3' },
+  { gtip: '8703.23.90.11.00', tanim: '- - - - Binek otomobilleri : - - - - - 1500-1600 cm3' },
+  { gtip: '8703.80.10.00.29', tanim: '- - - Binek otomobilleri: - - - - Diğerleri' },
+  { gtip: '8703.80.10.00.39', tanim: '- - - Binek otomobilleri: - - - Diğerleri' },
+  { gtip: '8703.80.90.00.00', tanim: '- - - Binek otomobilleri: - - Kullanılmış olanlar' },
+])
+assert.equal(duzey.get('870323191100'), 'Binek otomobilleri › 1500-1600 cm3 › Yeni olanlar')
+assert.equal(duzey.get('870323901100'), 'Binek otomobilleri › 1500-1600 cm3 › Kullanılmış olanlar')
+assert.equal(duzey.get('870380100029'), 'Binek otomobilleri › Diğerleri › Yeni olanlar')
+assert.equal(duzey.get('870380100039'), 'Diğerleri › Yeni olanlar')
+assert.equal(duzey.get('870380900000'), 'Kullanılmış olanlar')
 // Tarife hiçbir zaman otomatik doldurmaz ve geçmişin sırasını değiştirmez; aynı kod tek satır
 assert.equal(m.gtipOnerisi([], 'BMW', 'X5', undefined, tarife).oto, null)
 const yalin = m.gtipOnerisi([k(), k({ gtip: B })], 'BMW', 'X5 xDrive50e')

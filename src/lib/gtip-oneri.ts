@@ -36,8 +36,31 @@ export interface GtipAdayi extends Aday {
 
 export interface TarifeSatiri { gtip?: string; tanim?: string }
 
-const temizTanim = (s: unknown) =>
-  String(s ?? '').replace(/^[\s\-–]+/, '').replace(/(?:\s*-){2,}\s*/g, ' › ').replace(/\s*:\s*›/g, ' ›').replace(/[\s:›]+$/, '').trim()
+/**
+ * Tire sayısı düzeyi gösterir. Sonraki parçadan derin ya da aynı düzeydeki parça, önceki grubun satır
+ * başında kalmış başlığıdır ve atılır.
+ */
+function temizTanim(ham: unknown): string {
+  const p = String(ham ?? '').split(/((?:(?<=^|\s)-(?=\s|$)\s*)+)/)
+  const parcalar = [{ duzey: 0, metin: p[0] }]
+  for (let i = 1; i < p.length; i += 2) parcalar.push({ duzey: p[i].split('-').length - 1, metin: p[i + 1] })
+  const kalan: string[] = []
+  let enAz = Infinity
+  for (const { duzey, metin } of parcalar.reverse()) {
+    const t = metin.replace(/[\s:›]+$/, '').trim()
+    if (!t || (duzey && duzey >= enAz)) continue
+    if (duzey) enAz = duzey
+    kalan.unshift(t)
+  }
+  return kalan.join(' › ')
+}
+
+/** 87.03'te 7-8. hane: 10/11/19 yeni, 90 kullanılmış. Alt satırların açıklaması bunu yazmayabiliyor. */
+function durumEkle(kod: string, metin: string): string {
+  if (!metin || !/^8703[23468]/.test(kod) || /Yeni olanlar|Kullanılmış olanlar/.test(metin)) return metin
+  const durum = { '10': 'Yeni olanlar', '11': 'Yeni olanlar', '19': 'Yeni olanlar', '90': 'Kullanılmış olanlar' }[kod.slice(6, 8)]
+  return durum ? `${metin} › ${durum}` : metin
+}
 
 const parantezTam = (s: string) => s.split('(').length === s.split(')').length
 
@@ -72,15 +95,12 @@ export function tarifeHazirla(ham: TarifeSatiri[]): Map<string, string> {
   return new Map(satirlar.filter((s) => rakam(s).length === 12)
     .map((s) => {
       const metin = [basliklar.get(rakam(s).slice(0, 6)), temizTanim(s.tanim)].filter(Boolean).join(' › ')
-      return [rakam(s), parantezTam(metin) ? metin : '']
+      return [rakam(s), parantezTam(metin) ? durumEkle(rakam(s), metin) : '']
     }))
 }
 
-/** Listede ayırt edici son parça ("Yeni olanlar") kesilmesin diye başa alınır. */
-const sonuBasa = (s: string) => {
-  const p = s.split(' › ')
-  return p.length > 1 ? `${p.at(-1)} — ${p.slice(0, -1).join(' › ')}` : s
-}
+/** Listede metnin sonu kesilir; en ayırt edici parça başta olsun diye sıra ters çevrilir. */
+const sonuBasa = (s: string) => s.split(' › ').reverse().join(' — ')
 
 export interface GtipOnerisi {
   /** Yalnız tek bir aday güvenliyse dolu. */

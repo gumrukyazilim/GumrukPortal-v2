@@ -173,8 +173,11 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
               />
               {oto && <p className="text-xs text-sky-700 dark:text-sky-300">{oto.ipucu}{gorulen ? '; kaydederseniz yazılır' : ''}.</p>}
               {tarife.size > 0 && !!gtipRakam(son.gtip) && (tarife.has(gtipRakam(son.gtip))
-                ? <p className="text-xs break-words text-muted-foreground">Tarife: {tarife.get(gtipRakam(son.gtip))}</p>
+                ? <p className="text-xs break-words text-muted-foreground">{tarife.get(gtipRakam(son.gtip)) ? `Tarife: ${tarife.get(gtipRakam(son.gtip))}` : 'Bu kod tarife tablosunda var, açıklaması eksik.'}</p>
                 : <p className="text-xs text-amber-700 dark:text-amber-300">Bu kod tarife tablosunda yok, kontrol edin.</p>)}
+              {!!tarife.get(gtipRakam(son.gtip)) && [...tarife.values()].filter((v) => v === tarife.get(gtipRakam(son.gtip))).length > 1 && (
+                <p className="text-xs text-amber-700 dark:text-amber-300">Aynı açıklamalı başka kod var, kontrol edin.</p>
+              )}
               {!son.gtip && gtip.uyari && <p className="text-xs text-amber-700 dark:text-amber-300">{gtip.uyari}</p>}
             </div>
             <label className="grid gap-1 sm:col-span-2">
