@@ -229,7 +229,8 @@ export default function App() {
           {veri.tur === 'hazir' && sayfa.id === 'gelecek' && (veri.gelecek && veri.gelecekSilinen ? (
             <GelecekAraclar
               kayitlar={veri.gelecek} silinen={veri.gelecekSilinen} araclar={satirlar} bugun={bugun}
-              secim={gelecekSecim} onSecim={setGelecekSecim}
+              secim={gelecekSecim} onSecim={setGelecekSecim} duzenle={veri.yonetici ? duzenle : null}
+              kayitliFirmalar={(veri.firmaAdlari ?? []).filter((f) => !veri.firmaMeta?.[f]?.isArchived)}
             />
           ) : <Yukleniyor ne="Gelecek araçlar" />)}
           {veri.tur === 'hazir' && sayfa.id === 'ozet-beyan' && (

@@ -189,7 +189,7 @@ export function DuzenleSekmesi({ satir, duzenle, gunluk }: {
                   {DURUM_ADI[durumlar[id]] && ` · ${DURUM_ADI[durumlar[id]]}`}
                 </div>
               </div>
-              {geriAlinabilir(k, durumlar[id]) && k.degisen[0]?.yol !== 'ihtilaf' && (
+              {geriAlinabilir(k, durumlar[id]) && k.degisen[0]?.yol !== 'ihtilaf' && !k.gelecek && (
                 <Button type="button" size="sm" variant="ghost" disabled={mesgul}
                   onClick={() => {
                     setMesaj(null)

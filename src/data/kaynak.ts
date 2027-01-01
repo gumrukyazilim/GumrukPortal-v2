@@ -85,7 +85,7 @@ export function useAraclar(bugun: Date): { veri: VeriDurumu; duzenle: Duzenle | 
       const v = structuredClone(depoVerisi)
       setOrnek((o) => ({
         ...o, araclar: v.decl, kiymet: v.kiymet, etiketler: v.v2Etiket, gunluk: v.v2Kayit,
-        cari: o.cari && v.cariData, cariGunluk: v.v2CariKayit, hazirliklar: v.v2TseHazirlik,
+        gelecek: o.gelecek && v.gelecekData, cari: o.cari && v.cariData, cariGunluk: v.v2CariKayit, hazirliklar: v.v2TseHazirlik,
       }))
     })
     return is(depo, kayitKimligi('örnek'))

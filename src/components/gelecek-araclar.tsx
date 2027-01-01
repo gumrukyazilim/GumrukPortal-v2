@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ClipboardCheck, Eye, EyeOff, FolderOpen, Landmark, Ship, Truck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import type { Duzenle } from '@/data/kaynak'
 import type { AracSatiri } from '@/lib/arac'
 import { eslesir, guvenliLink, paraYaz, sayiOku, tarihGoster, tarihOku, tarihYaz } from '@/lib/bicim'
 import {
@@ -12,6 +13,7 @@ import { firmaListesi, TUM_FIRMALAR, type ListeSecimi } from '@/lib/sabitler'
 import type { GelecekArac } from '@/lib/tipler'
 import { Bolum, Satir } from './detay'
 import { FirmaSecimi } from './firma-secimi'
+import { GelecekEkle } from './gelecek-ekle'
 import { ListeTablosu, type Sutun } from './liste-tablosu'
 import { OzetKartlari } from './ozet-kartlari'
 import { Rozet } from './rozet'
@@ -101,7 +103,7 @@ const SUTUNLAR: Sutun<GelecekSatiri>[] = [
 /** Ayrıntıda kendi yeri olan alanlar; bunların dışında kalan her dolu alan "Diğer bilgiler"de gösterilir. */
 const BILINEN = new Set([
   'firma', 'marka', 'model', 'yil', 'renk', 'sasi', 'fatura', 'cikisUlke', 'tahminiGelis', 'gonderici', 'gondericiEori', 'gtip',
-  'ihracatEsyaKodu', 'durum', 'not', 'eklenmeTarihi', 'kaynak', 'taslak', 'evrakLink', 'tseSablon',
+  'ihracatEsyaKodu', 'durum', 'not', 'eklenmeTarihi', 'kaynak', 'taslak', 'evrakLink', 'tseSablon', 'v2Id',
 ])
 /** "tse-motorGucu" → "Motor gucu" */
 const alanAdi = (k: string) => {
@@ -190,9 +192,13 @@ interface Props {
   bugun: Date
   secim: ListeSecimi<GelecekFiltre>
   onSecim: (s: ListeSecimi<GelecekFiltre>) => void
+  /** Yalnız yöneticide dolu; yoksa ekran salt okunurdur. */
+  duzenle: Duzenle | null
+  kayitliFirmalar: string[]
 }
 
-export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSecim }: Props) {
+export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSecim, duzenle, kayitliFirmalar }: Props) {
+  const [eklenen, setEklenen] = useState('')
   const [gelenler, setGelenler] = useState(false)
   const [seciliId, setSeciliId] = useState<string | null>(null)
   const [acik, setAcik] = useState(false)
@@ -215,9 +221,20 @@ export function GelecekAraclar({ kayitlar, silinen, araclar, bugun, secim, onSec
 
   return (
     <div className="grid grid-cols-1 gap-5">
-      <SayfaBasligi baslik="Gelecek Araçlar" alt={`${tarihYaz(bugun)} itibarıyla · salt okunur`}>
+      <SayfaBasligi baslik="Gelecek Araçlar" alt={`${tarihYaz(bugun)} itibarıyla${duzenle ? '' : ' · salt okunur'}`}>
+        {duzenle && (
+          <GelecekEkle
+            firmalar={kayitliFirmalar} bugun={bugun} duzenle={duzenle}
+            onEklendi={(ad) => {
+              // Yeni kayıt açık filtrenin dışında kalmasın.
+              onSecim({ firma: TUM_FIRMALAR, filtre: 'tumu', arama: '' })
+              setEklenen(ad)
+            }}
+          />
+        )}
         <FirmaSecimi firmalar={firmalar} deger={secim.firma} onSec={(firma) => onSecim({ ...secim, firma })} />
       </SayfaBasligi>
+      {eklenen && <p role="status" className="text-sm">{eklenen} eklendi. Geri almak için Değişiklik Günlüğü'nü kullanın.</p>}
       <OzetKartlari
         secili={secim.filtre}
         onSec={(filtre) => onSecim({ ...secim, filtre })}
