@@ -14,7 +14,8 @@ const bekleyen: (() => void)[] = []
 let calisan = 0
 
 async function getir(id: string, en: number): Promise<KucukResim | null> {
-  if (calisan >= SINIR) await new Promise<void>((devam) => bekleyen.push(devam))
+  // Ekranda açılan büyük resim, listedeki küçük resimlerin önüne geçer.
+  if (calisan >= SINIR) await new Promise<void>((devam) => (en > 300 ? bekleyen.unshift(devam) : bekleyen.push(devam)))
   else calisan++
   try {
     const { auth } = await import('./firebase-oku')
