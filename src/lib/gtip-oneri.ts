@@ -22,6 +22,21 @@ export function gtipRakam(ham: unknown): string {
   return r.length === 12 ? r : ''
 }
 
+/**
+ * Beyanname kartında kodun altına yazılan tarife notu. `tarife` verilmemişse (yükleniyor) not yoktur;
+ * boşsa tablo okunamamıştır ve "tabloda yok" denmez.
+ */
+export function tarifeNotu(tarife: Map<string, string> | undefined, gtip: string): { not?: string; uyari?: boolean } {
+  if (!tarife) return {}
+  if (!gtip.trim()) return { not: 'GTİP girilmemiş' }
+  const kod = gtipRakam(gtip)
+  if (!kod) return { not: 'GTİP 12 hane değil', uyari: true }
+  if (!tarife.size) return { not: 'Tarife tablosu okunamadı' }
+  const aciklama = tarife.get(kod)
+  if (aciklama === undefined) return { not: 'Tarife tablosunda yok', uyari: true }
+  return { not: aciklama || 'Açıklaması eksik' }
+}
+
 export const gtipYaz = (rakam: string) => rakam.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/, '$1.$2.$3.$4.$5')
 
 const anahtar = (s: unknown) => sade(String(s ?? '')).replace(/[^\p{L}\p{N}]/gu, '')

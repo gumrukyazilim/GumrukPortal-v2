@@ -5,6 +5,7 @@
 // Alan eşleşmeleri `npm run karsilastir` ile portalın kendi fonksiyonuna karşı sınanır.
 import { transferleriBul } from './arac'
 import { sayiOku, tarihGoster } from './bicim'
+import { tarifeNotu } from './gtip-oneri'
 import { menseNotu, menseUlke } from './kunye'
 import type { Arac } from './tipler'
 
@@ -318,7 +319,9 @@ const noTarih = (no: unknown, tarih: unknown) => [metin(no), tarihGoster(tarih)]
 const noTarihAlani = (ad: string, no: unknown, tarih: unknown) =>
   alan(ad, noTarih(no, tarih), { kopya: metin(no), eksik: !metin(no) || !metin(tarih) })
 
-export function beyannameKarti(d: Arac, ek: { vergiNo?: string; bankaListesi?: BankaListesi | null } = {}): Kart {
+export function beyannameKarti(
+  d: Arac, ek: { vergiNo?: string; bankaListesi?: BankaListesi | null; tarife?: Map<string, string> } = {},
+): Kart {
   const sab = FIRMA_SABITLERI[firmaAnahtari(d.firma)]
   const gtip = ilkDolu(d.gtip, sablon(d, 'gtipNo'))
   const otv = sab?.otvMuafiyetNo || metin(d.otvMuafiyetAck) || otvAciklamasi(d)
@@ -396,7 +399,7 @@ export function beyannameKarti(d: Arac, ek: { vergiNo?: string; bankaListesi?: B
         { eksik: [d.marka, d.model, d.yil, d.renk].some((v) => !metin(v)) }),
       alan('Araç Ticari Adı', ticariAd),
       alan('Motor Numarası', motor.deger, { not: motor.not, uyari: motor.uyari }),
-      alan('GTİP Kodu', gtip),
+      alan('GTİP Kodu', gtip, tarifeNotu(ek.tarife, gtip)),
       alan('Motor Gücü (kW)', guc && `${guc} kW`, { kopya: guc }),
       alan('Motor Silindir Hacmi (cm³)', hacim && `${hacim} cm³`, { kopya: hacim }),
       alan('Silindir Sayısı', silindir && `${silindir} Silindir`, { kopya: silindir }),

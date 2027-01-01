@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom'
 import { ClipboardList, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { gtipTarifesiOku } from '@/data/kaynak'
 import { beyannameKarti, kartMetni, type BankaListesi, type Kart, type KartAlani } from '@/lib/beyanname-karti'
 import { sasiTemizle } from '@/lib/bicim'
+import { tarifeHazirla } from '@/lib/gtip-oneri'
 import type { Arac } from '@/lib/tipler'
 import { KopyalaDugmesi } from './kopyala-dugmesi'
 
@@ -53,7 +55,8 @@ function KartOnizleme({ arac, vergiNo }: { arac: Arac; vergiNo: string }) {
   const [bankaListesi, setBankaListesi] = useState<BankaListesi | null>(null)
   const [olcek, setOlcek] = useState<number | null>(null)
   const sayfa = useRef<HTMLDivElement>(null)
-  const kart = beyannameKarti(arac, { vergiNo, bankaListesi })
+  const [tarife, setTarife] = useState<Map<string, string>>()
+  const kart = beyannameKarti(arac, { vergiNo, bankaListesi, tarife })
   const dosyaAdi = `BEYANNAME_IS_EMRI_${sasiTemizle(arac.sasi ?? '') || 'EVRAK'}`
 
   // Resmî banka kodu listesi büyük olduğu için yalnız kart açılınca yüklenir.
@@ -64,6 +67,15 @@ function KartOnizleme({ arac, vergiNo }: { arac: Arac; vergiNo: string }) {
       .catch(() => {
         // Liste alınamazsa banka adı transfer kaydından yazılır ya da "eksik" görünür.
       })
+    return () => { iptal = true }
+  }, [])
+
+  // GTİP açıklaması için; boş tablo "okunamadı" notu demektir.
+  useEffect(() => {
+    let iptal = false
+    gtipTarifesiOku()
+      .then((s) => { if (!iptal) setTarife(tarifeHazirla(s)) })
+      .catch(() => { if (!iptal) setTarife(new Map()) })
     return () => { iptal = true }
   }, [])
 

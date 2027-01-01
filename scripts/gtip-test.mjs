@@ -114,4 +114,36 @@ assert.deepEqual(m.gtipAra(o.adaylar, '8701').map((a) => a.deger), ['8701.10.00.
 assert.deepEqual(m.gtipAra(o.adaylar, '0110').map((a) => a.deger), [], 'tablo kodu ortadan aranmaz')
 assert.deepEqual(m.gtipAra(o.adaylar, 'traktor').map((a) => a.deger), ['8701.10.00.00.00'])
 assert.deepEqual(m.gtipAra(o.adaylar, 'elektrikli').map((a) => a.deger), [B])
+// Beyanname kartı notu: değer, kopya ve eksik listesi tarifeden etkilenmez
+const kartPaketi = await rolldown({ input: yol('../src/lib/beyanname-karti.ts'), resolve: { alias: { '@': yol('../src') } } })
+await kartPaketi.write({ file: yol('../node_modules/.tmp/test-kart.mjs'), format: 'esm' })
+const bk = await import(new URL('../node_modules/.tmp/test-kart.mjs', import.meta.url).href)
+const kartTarifesi = m.tarifeHazirla([
+  { gtip: '8703.40.90.00.00', tanim: 'bağlanarak şarj edilenler hariç) - - Kullanılmış olanlar' },
+  { gtip: '8703.50.00.00.00', tanim: 'bağlanarak şarj edilenler hariç) - Diğer taşıtlar (Hem sıkıştırma ateşlemeli motorlu' },
+  { gtip: '8703.60', tanim: '(Harici bir güç kaynağına bağlanarak şarj edilenler hariç) - Diğer taşıtlar (Hem kıvılcım ateşlemeli hem de' },
+  { gtip: '8703.60.10.00.00', tanim: 'bağlanarak şarj edilenler) - - Yeni olanlar' },
+])
+const gtipAlani = (gtip, tarife) => {
+  const kart = bk.beyannameKarti({ gtip, marka: 'BMW' }, { tarife })
+  return { kart, a: kart.bolumler[1].alanlar.find((x) => x.ad === 'GTİP Kodu') }
+}
+const durumlar = [
+  ['8703.60.10.00.00', kartTarifesi, /bağlanarak şarj edilenler\) › Yeni olanlar$/, false],
+  ['870350000000', kartTarifesi, /^Açıklaması eksik$/, false],
+  ['9999.99.99.99.99', kartTarifesi, /^Tarife tablosunda yok$/, true],
+  ['', kartTarifesi, /^GTİP girilmemiş$/, false],
+  ['8703.60', kartTarifesi, /^GTİP 12 hane değil$/, true],
+  ['8703.60.10.00.00', new Map(), /^Tarife tablosu okunamadı$/, false],
+]
+for (const [gtip, tablo, not, uyari] of durumlar) {
+  const yalin = gtipAlani(gtip)
+  const notlu = gtipAlani(gtip, tablo)
+  assert.equal(yalin.a.not, undefined, 'tablo yüklenirken not yok')
+  assert.match(notlu.a.not, not, gtip)
+  assert.equal(!!notlu.a.uyari, uyari, gtip)
+  assert.deepEqual([notlu.a.deger, notlu.a.kopya, notlu.a.eksik, notlu.kart.eksikler], [yalin.a.deger, yalin.a.kopya, yalin.a.eksik, yalin.kart.eksikler])
+  assert.equal(bk.kartMetni(notlu.kart), bk.kartMetni(yalin.kart), 'açıklama kopyalanan metne girmez')
+}
+assert.doesNotMatch(gtipAlani('8703.60.10.00.00', kartTarifesi).a.not, /hariç/)
 console.log('GTİP önerisi: kod okuma, eşleşme, çelişki ve arama geçti.')
