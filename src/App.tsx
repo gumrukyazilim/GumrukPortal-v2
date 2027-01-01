@@ -24,6 +24,8 @@ import { csvUret } from '@/lib/csv'
 import { hazirlikTablosu } from '@/lib/tse-hazirlik'
 import { KAYNAK_ETIKET, useAraclar, useBugun, useTarife } from '@/data/kaynak'
 import { alanAdi, sasiAnahtari, sonradanDegisen } from '@/lib/duzenle'
+import { secimAnahtarlari, seciliAraclar } from '@/lib/toplu-ardiye'
+import { TopluArdiye } from '@/components/toplu-ardiye'
 import { filtreKosulu, satirYap, VARSAYILAN_FILTRE, type AracSatiri, type Filtre } from '@/lib/arac'
 import { eslesir, tarihYaz } from '@/lib/bicim'
 import type { CariFiltre } from '@/lib/cari'
@@ -116,6 +118,10 @@ export default function App() {
     })
   }, [satirlar, gunluk])
   const secili = satirlar.find((s) => s.id === seciliId) ?? null
+  const [ardiyeSecimi, setArdiyeSecimi] = useState<ReadonlySet<string>>(() => new Set())
+  const anahtarlar = useMemo(() => secimAnahtarlari(satirlar), [satirlar])
+  const ardiyeAraclari = useMemo(() => seciliAraclar(satirlar, ardiyeSecimi), [satirlar, ardiyeSecimi])
+  const ardiyeFirmasi = veri.tur === 'hazir' ? veri.firmaMeta?.[ardiyeAraclari[0]?.arac.firma ?? ''] : undefined
   const hazirliklar = (veri.tur === 'hazir' ? veri.hazirliklar : null) ?? {}
   const firmaKaydi = veri.tur === 'hazir' && secili ? veri.firmaMeta?.[secili.arac.firma ?? ''] : undefined
   const firmalar = useMemo(() => firmaListesi(satirlar.map((s) => s.arac.firma)), [satirlar])
@@ -279,7 +285,23 @@ export default function App() {
                 </div>
               )}
               <KpiKartlari satirlar={firmaSatirlari} secili={filtre} onSec={setFiltre} />
+              {yonetici && (
+                <TopluArdiye
+                  secili={ardiyeAraclari} onTemizle={() => setArdiyeSecimi(new Set())}
+                  tarifeler={tarifeler} tarifeYedek={yedek} bugun={bugun}
+                  vergiNo={String(ardiyeFirmasi?.vergiNo || ardiyeFirmasi?.tcNo || '')}
+                />
+              )}
               <AracTablosu
+                secim={yonetici ? {
+                  secili: (s) => ardiyeSecimi.has(anahtarlar.get(s.id)!),
+                  degistir: (s) => setArdiyeSecimi((eski) => {
+                    const yeni = new Set(eski)
+                    const k = anahtarlar.get(s.id)!
+                    if (!yeni.delete(k)) yeni.add(k)
+                    return yeni
+                  }),
+                } : undefined}
                 satirlar={yalnizEksik ? eksikliler : suzulen}
                 arama={arama}
                 onArama={setArama}

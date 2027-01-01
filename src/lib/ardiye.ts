@@ -71,6 +71,7 @@ export interface ArdiyeVerisi {
   giris: string
   cikis: string
   gun: number
+  adet: number
   beyanSasi: string
   firma: string
   vergiNo: string
@@ -82,30 +83,40 @@ export interface ArdiyeVerisi {
   dosyaAdi: string
 }
 
-/** Yazdırılan resmî tablonun verisi; portalın tek araç için ürettiği tabloyla aynı (dört kademe de yazılır). */
-export function ardiyeVerisi(d: Arac, gun: number, tarifeler: Tarifeler, bugun: Date, vergiNo: string): ArdiyeVerisi {
+/**
+ * Yazdırılan resmî tablonun verisi; portalınkiyle aynı (dört kademe de yazılır). Birden çok araçta
+ * (aynı firma ve geliş tarihi) tutarlar adetle çarpılır, birim fiyatlar çarpılmaz.
+ */
+export function ardiyeVerisi(arac: Arac | Arac[], gun: number, tarifeler: Tarifeler, bugun: Date, vergiNo: string): ArdiyeVerisi {
+  const araclar = Array.isArray(arac) ? arac : [arac]
+  const d = araclar[0]
+  const adet = araclar.length
   const yil = bugun.getFullYear()
   const birim = acikTarife(tarifeler, yil)
   const ek = yilTarifesi(tarifeler, yil)
   const gunler = [Math.min(20, gun), Math.max(0, Math.min(30, gun - 20)), Math.max(0, Math.min(30, gun - 50)), Math.max(0, gun - 80)]
   const etiketler = ['1-20 Gün', '21-50 Gün', '51-80 Gün', '81 gün ve sonrası']
-  const beyanname = String(d.beyanname ?? '').trim()
-  const sasi = String(d.sasi ?? '').trim()
-  const dosyaSasi = sasi.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const metin = (v: unknown) => String(v ?? '').trim()
+  const ilkSasi = metin(araclar.find((a) => metin(a.sasi))?.sasi).toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const dosyaAdi = ilkSasi ? `${ilkSasi}${adet > 1 ? '_ve_digerleri' : ''}_Ardiye_Hesap_Tablosu`
+    : `${adet > 1 ? 'Coklu_Arac_' : ''}Ardiye_Hesap_Tablosu`
   const imzaTarih = tarihYaz(bugun)
   return {
     giris: tarihGoster(d.tarih),
     cikis: imzaTarih.replace(/^0/, ''),
     gun,
-    beyanSasi: `IM-${beyanname.slice(-4) || '....'} / ŞASE-${sasi.slice(-6) || '......'}`,
+    adet,
+    beyanSasi: araclar
+      .map((a) => `IM-${metin(a.beyanname).slice(-4) || '....'} / ŞASE-${metin(a.sasi).slice(-6) || '......'}`)
+      .join('   '),
     firma: d.firma || '',
     vergiNo,
-    bantlar: gunler.map((g, i) => ({ etiket: etiketler[i], gun: g, birim: birim[i], tutar: g * birim[i] })),
-    toplam: ardiyeTutari(gun, birim),
+    bantlar: gunler.map((g, i) => ({ etiket: etiketler[i], gun: g, birim: birim[i], tutar: g * birim[i] * adet })),
+    toplam: ardiyeTutari(gun, birim) * adet,
     girisBirim: ek?.girisCikis ?? 366,
     yuklemeBirim: ek?.yukleme ?? 240,
     imzaTarih,
-    dosyaAdi: `${dosyaSasi && `${dosyaSasi}_`}Ardiye_Hesap_Tablosu`,
+    dosyaAdi,
   }
 }
 

@@ -52,7 +52,7 @@ export function ArdiyeSablonu({ v }: { v: ArdiyeVerisi }) {
           <Bilgi ad="GİRİŞ TARİHİ:">{v.giris}</Bilgi>
           <Bilgi ad="ÇIKIŞ TARİHİ:">{v.cikis}</Bilgi>
           <Bilgi ad="TOPLAM GÜN">{v.gun}</Bilgi>
-          <Bilgi ad="ARAÇ ADETİ">1</Bilgi>
+          <Bilgi ad="ARAÇ ADETİ">{v.adet}</Bilgi>
           <Bilgi ad="BEYANNAME/DİLEKÇE/ŞASE/TAKRİR NO:">{v.beyanSasi}</Bilgi>
           <Bilgi ad="İTHALATÇI FİRMA /AD SOYAD">{v.firma}</Bilgi>
           <Bilgi ad="TC/VERGİ NO :">{v.vergiNo}</Bilgi>

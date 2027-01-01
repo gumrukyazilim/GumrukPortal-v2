@@ -212,10 +212,12 @@ interface Props {
   onSec: (s: AracSatiri) => void
   /** Yalnız yöneticide dolu: verilen araçların CSV metni. */
   csv?: (satirlar: AracSatiri[]) => string
+  /** Toplu ardiye seçimi; yalnız yöneticide dolu. Kapalı araç seçilemez. */
+  secim?: { secili: (s: AracSatiri) => boolean; degistir: (s: AracSatiri) => void }
 }
 
 export function AracTablosu({
-  satirlar, arama, onArama, filtre, onFiltre, yalnizEksik, onYalnizEksik, eksikSayisi, onSec, csv,
+  satirlar, arama, onArama, filtre, onFiltre, yalnizEksik, onYalnizEksik, eksikSayisi, onSec, csv, secim,
 }: Props) {
   const [sutunSecimi, setSutunSecimi] = useSutunSecimi()
   const columnVisibility = useMemo(
@@ -375,7 +377,23 @@ export function AracTablosu({
             >
               {row.getVisibleCells().map((cell) => (
                 <TableCell key={cell.id} className={cn('py-2.5 first:pl-4', SABIT)}>
-                  <table.FlexRender cell={cell} />
+                  {secim && cell.column.id === 'firma' ? (
+                    <div className="flex items-start gap-1">
+                      {row.original.acik ? (
+                        <label className="-my-2 -ml-3 grid size-11 shrink-0 cursor-pointer place-items-center" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            className="size-4 cursor-pointer accent-primary"
+                            checked={secim.secili(row.original)}
+                            onChange={() => secim.degistir(row.original)}
+                            onKeyDown={(e) => e.stopPropagation()}
+                            aria-label={`${row.original.arac.sasi || aracAdi(row.original) || 'Araç'} ardiye için seç`}
+                          />
+                        </label>
+                      ) : <span className="-ml-3 size-11 shrink-0" />}
+                      <table.FlexRender cell={cell} />
+                    </div>
+                  ) : <table.FlexRender cell={cell} />}
                 </TableCell>
               ))}
             </TableRow>

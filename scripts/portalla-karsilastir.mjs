@@ -420,6 +420,25 @@ for (let i = 0; i < 1000; i++) {
   esit('ardiye dosya adı', p.dosyaAdi, `${y.dosyaAdi}.pdf`, d)
 }
 
+// Çoklu ardiye: aynı firma ve geliş tarihli 2-30 araç, portalın ardiyeUret hesabıyla aynı mı?
+for (let i = 0; i < 500; i++) {
+  const gun = sec([1, 20, 21, 50, 51, 80, 81, 1 + Math.floor(rast() * 700)])
+  const cikis = new Date(2026, Math.floor(rast() * 12), 1 + Math.floor(rast() * 28))
+  const gelis = new Date(cikis)
+  gelis.setDate(gelis.getDate() - gun + 1)
+  const firma = sec(['ÖRNEK "A" & B LTD', "O'NEIL <X>", ''])
+  const araclar = Array.from({ length: 2 + Math.floor(rast() * 29) }, () => ({
+    tarih: bicim.tarihYaz(gelis), firma,
+    sasi: sec(['WVWTEST1234567890', ' abc12 ', '', 'x-9']), beyanname: sec(['26341200IM00012345', '12', '']),
+  }))
+  const p = portal.ardiyeVeriHazirla(araclar, cikis, tarifeler[2026], { vergiNo: '1' })
+  const y = ardiye.ardiyeVerisi(araclar, gun, tarifeler, cikis, '1')
+  const girdi = { gun, adet: araclar.length }
+  esit('toplu ardiye tutarı', JSON.stringify([p.gun, p.adet, p.bantlar.map((b) => b.tutar), p.genelToplam]), JSON.stringify([y.gun, y.adet, y.bantlar.map((b) => b.tutar), y.toplam]), girdi)
+  esit('toplu ardiye tablosu', tabloOzeti(portal.ardiyeSablonHtml(p)), tabloOzeti(renderToStaticMarkup(createElement(ArdiyeSablonu, { v: y }))), girdi)
+  esit('toplu ardiye dosya adı', p.dosyaAdi, `${y.dosyaAdi}.pdf`, girdi)
+}
+
 // Beyanname Kartı: portalın bkKartDoldur'u sahte bir DOM'da çalışır, v2'nin alanlarıyla karşılaştırılır.
 const beyanname = await yukle('beyanname-karti')
 const bankaListesi = JSON.parse(readFileSync(yol('../src/data/banka-kodlari.json'), 'utf8'))

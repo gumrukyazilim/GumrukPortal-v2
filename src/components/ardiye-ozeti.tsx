@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useState } from 'react'
 import { Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { AracSatiri } from '@/lib/arac'
 import { acikTarife, ardiyeKirilimi, ardiyeMetni, ardiyeVerisi, type Tarifeler } from '@/lib/ardiye'
 import { paraYaz } from '@/lib/bicim'
-import { ArdiyeSablonu } from './ardiye-sablonu'
+import { ArdiyeCiktisi } from './ardiye-ciktisi'
 import { KopyalaDugmesi } from './kopyala-dugmesi'
 
 export function ArdiyeOzeti({ satir, tarifeler, tarifeYedek, bugun, vergiNo }: {
@@ -18,21 +17,7 @@ export function ArdiyeOzeti({ satir, tarifeler, tarifeYedek, bugun, vergiNo }: {
 }) {
   const [yazdir, setYazdir] = useState(false)
   const veri = ardiyeVerisi(satir.arac, satir.gecenGun ?? 0, tarifeler, bugun, vergiNo)
-  const { dosyaAdi } = veri
-  // Çıktı alanı sayfaya girdikten sonra yazdırma penceresi açılır, kapanınca alan kaldırılır.
-  useEffect(() => {
-    if (!yazdir) return
-    const bitti = () => setYazdir(false)
-    // PDF olarak kaydedilince önerilen dosya adı sayfa başlığından gelir.
-    const baslik = document.title
-    document.title = dosyaAdi
-    window.addEventListener('afterprint', bitti)
-    window.print()
-    return () => {
-      window.removeEventListener('afterprint', bitti)
-      document.title = baslik
-    }
-  }, [yazdir, dosyaAdi])
+  const bitti = useCallback(() => setYazdir(false), [])
 
   if (!satir.gecenGun) return null
   const tarife = acikTarife(tarifeler, bugun.getFullYear())
@@ -51,13 +36,7 @@ export function ArdiyeOzeti({ satir, tarifeler, tarifeYedek, bugun, vergiNo }: {
         <KopyalaDugmesi metin={metin} ad="Ardiye özetini kopyala" />
         <Button type="button" variant="outline" size="sm" onClick={() => setYazdir(true)}><Printer /> Yazdır</Button>
       </div>
-      {yazdir && createPortal(
-        <div className="yazdirma-alani">
-          <style>{'@page { size: A4 landscape; margin: 0 }'}</style>
-          <ArdiyeSablonu v={veri} />
-        </div>,
-        document.body,
-      )}
+      {yazdir && <ArdiyeCiktisi v={veri} onBitti={bitti} />}
     </>
   )
 }
