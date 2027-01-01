@@ -4,7 +4,7 @@
  * (portal `ekGonderici.forEach` çağırır; nesneye dönmemeli).
  */
 import type { Depo, DegisiklikKaydi, Kim } from './duzenle'
-import type { Gonderen } from './oneriler'
+import { ayir, type Gonderen } from './oneriler'
 
 export const GONDERICI_GUNLUK_YOLU = 'gondericiEkle'
 
@@ -32,6 +32,7 @@ export function gondericiHatasi(g: GondericiGiris): string | null {
   const ad = adDuzelt(g.ad)
   if (!ad || !idDuzelt(g.id)) return 'Firma adı ve firma ID zorunlu.'
   if (!/[\p{L}\p{N}]/u.test(ad)) return 'Firma adı geçersiz.'
+  if (ayir(ad).id) return 'Firma adına ID yazmayın; ID ayrı alana girilir.'
   if (ad.length > 150) return 'Firma adı çok uzun.'
   if (!idGecerli(g.id)) return 'Firma ID 10-20 harf/rakam olmalı, en az 6 rakam içermeli. Örnek: 21DE000666122'
   return null

@@ -67,7 +67,7 @@ assert.deepEqual(depo.veri.ekGonderici.map((x) => x.id), ['21DE000999998', '21DE
 assert.deepEqual(o.gondericiAdaylari(depo.veri.ekGonderici, ['21DE000999999 - YENI AUTO GMBH']).map((a) => a.sayi).sort(), [0, 1])
 
 for (const [ek, desen] of [
-  [{ ad: ' ' }, /zorunlu/], [{ id: '' }, /zorunlu/], [{ ad: '---' }, /geçersiz/], [{ ad: 'A'.repeat(151) }, /uzun/],
+  [{ ad: '21DE000999999 - Yeni Auto' }, /ID yazmayın/], [{ ad: ' ' }, /zorunlu/], [{ id: '' }, /zorunlu/], [{ ad: '---' }, /geçersiz/], [{ ad: 'A'.repeat(151) }, /uzun/],
   [{ id: '12345' }, /harf\/rakam/], [{ id: '21DE-000999997' }, /harf\/rakam/], [{ id: 'ABCDEFGHIJKL' }, /harf\/rakam/],
 ]) await assert.rejects(m.gondericiEkle(depo, giris(ek), gomulu, kim()), desen)
 const gunlukSayisi = Object.keys(depo.veri.v2Kayit).length

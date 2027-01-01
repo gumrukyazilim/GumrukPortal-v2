@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Duzenle } from '@/data/kaynak'
@@ -10,15 +10,21 @@ import type { Gonderen } from '@/lib/oneriler'
  * `onBitti` metin verirse gönderici alanına yazılır; vermezse panel yalnız kapanır.
  */
 export function GondericiPaneli({ onDeger, ekGonderici, gomulu, duzenle, onBitti }: {
-  /** Alana yazılmış, listede olmayan metin: ada ön değer olur. */
-  onDeger: string
+  /** Alana yazılmış, listede olmayan metin ("ID - AD" ise ayrılmış): ön değer olur. */
+  onDeger: { id: string; ad: string }
   ekGonderici: Gonderen[]
   gomulu: Gonderen[]
   duzenle: Duzenle
   onBitti: (metin: string | null, eklendi?: boolean) => void
 }) {
-  const [ad, setAd] = useState(onDeger)
-  const [id, setId] = useState('')
+  const [ad, setAd] = useState(onDeger.ad)
+  const [id, setId] = useState(onDeger.id)
+  const panel = useRef<HTMLDivElement>(null)
+  // Formun altında açılınca düğmeler görünür kalsın.
+  // Süslü parantez şart: yeni tarayıcılarda scrollIntoView değer döndürür, efekt onu temizlik sayar.
+  useEffect(() => {
+    panel.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
   const [hata, setHata] = useState('')
   const [bulunan, setBulunan] = useState<Gonderen>()
   const [mesgul, setMesgul] = useState(false)
@@ -49,7 +55,7 @@ export function GondericiPaneli({ onDeger, ekGonderici, gomulu, duzenle, onBitti
   }
 
   return (
-    <div role="group" aria-label="Yeni gönderici" data-gonderici-paneli className="grid gap-2 rounded-lg border bg-muted/40 p-3 sm:col-span-2">
+    <div ref={panel} role="group" aria-label="Yeni gönderici" data-gonderici-paneli className="grid gap-2 rounded-lg border bg-muted/40 p-3 sm:col-span-2">
       <label className="grid gap-1">
         <span className="text-xs text-muted-foreground">Firma Adı *</span>
         <Input value={ad} onChange={(e) => setAd(e.target.value)} onKeyDown={tus} autoComplete="off" autoFocus />

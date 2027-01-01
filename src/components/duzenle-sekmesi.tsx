@@ -66,7 +66,7 @@ export function DuzenleSekmesi({ satir, duzenle, gunluk }: {
   }
 
   const kayitlar = Object.entries(gunluk ?? {})
-    .filter(([, k]) => k.sasi === anahtar)
+    .filter(([, k]) => k.sasi === anahtar && !k.gonderici)
     .sort(([, a], [, b]) => b.t - a.t)
 
   const durumlar = gunlukDurumlari(gunluk ?? {})

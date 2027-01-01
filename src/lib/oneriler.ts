@@ -49,7 +49,7 @@ export function sayilanAdaylar(liste: string[], kayitli: unknown[]): Aday[] {
 }
 
 /** "21DE000666122 - AG AUTOMOBILE" → kod ve ad. Kod en az 10 karakter ve çoğu rakamdır. */
-function ayir(s: string): { id: string; ad: string } {
+export function ayir(s: string): { id: string; ad: string } {
   const m = s.match(/^([A-Z0-9]{10,})\s*[-–—]\s*(.+)$/i)
   return m && m[1].replace(/\D/g, '').length >= 6 ? { id: m[1].toUpperCase(), ad: m[2].trim() } : { id: '', ad: s }
 }

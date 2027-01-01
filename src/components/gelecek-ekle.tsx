@@ -11,7 +11,7 @@ import {
 import { duzenlemeHatasi, gelecekDuzenle, kayittanGiris } from '@/lib/gelecek-islem'
 import type { GelecekArac } from '@/lib/tipler'
 import { sasiTemizle } from '@/lib/bicim'
-import { gondericiAdaylari, sayilanAdaylar, type Gonderen } from '@/lib/oneriler'
+import { ayir, gondericiAdaylari, sayilanAdaylar, type Gonderen } from '@/lib/oneriler'
 import { GondericiPaneli } from './gonderici-ekle'
 import { OneriAlani } from './oneri-alani'
 
@@ -132,15 +132,15 @@ export function GelecekFormu({ kayit, firmalar, kayitlar, ekGonderici, bugun, du
             <div className="flex items-end gap-2 sm:col-span-2" ref={gondericiKutusu}>
               <OneriAlani className="min-w-0 flex-1" etiket="Gönderici / İhracatçı" deger={giris.gonderici} adaylar={adaylar.gonderici} onDegis={(v) => setGiris((g) => ({ ...g, gonderici: v }))} />
               <Button
-                type="button" variant="outline" size="icon" className="size-11 shrink-0 sm:size-8" disabled={mesgul}
-                aria-label="Yeni gönderici ekle" title="Yeni gönderici ekle" aria-expanded={panel} onClick={() => setPanel(!panel)}
+                type="button" variant="outline" size="icon" className="size-11 shrink-0 sm:size-8" disabled={mesgul || panel}
+                aria-label="Yeni gönderici ekle" title="Yeni gönderici ekle" aria-expanded={panel} onClick={() => setPanel(true)}
               >
                 <Plus />
               </Button>
             </div>
             {panel && (
               <GondericiPaneli
-                onDeger={adaylar.gonderici.some((a) => a.deger === giris.gonderici) ? '' : giris.gonderici}
+                onDeger={adaylar.gonderici.some((a) => a.deger === giris.gonderici) ? { id: '', ad: '' } : ayir(giris.gonderici.trim())}
                 ekGonderici={ekGonderici} gomulu={listeler.gonderenler} duzenle={duzenle} onBitti={panelBitti}
               />
             )}
