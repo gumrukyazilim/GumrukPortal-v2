@@ -47,7 +47,7 @@ export function GelecekEkle({ firmalar, kayitlar, ekGonderici, bugun, duzenle, o
   const adaylar = useMemo(() => ({
     firma: sayilanAdaylar(firmalar, kayitlar.map((k) => k.firma).filter((f) => f && firmalar.includes(f))),
     marka: sayilanAdaylar(listeler.markalar, kayitlar.map((k) => k.marka)),
-    gonderici: gondericiAdaylari([...listeler.gonderenler, ...ekGonderici], kayitlar.map((k) => k.gonderici)),
+    gonderici: gondericiAdaylari([...ekGonderici, ...listeler.gonderenler], kayitlar.map((k) => k.gonderici)),
   }), [firmalar, kayitlar, ekGonderici, listeler])
 
   const ac = () => {

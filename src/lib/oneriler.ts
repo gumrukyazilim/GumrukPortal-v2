@@ -29,13 +29,21 @@ const anlamli = (s: string) => /[\p{L}\p{N}]/u.test(s)
 /** Sabit listedeki yazım korunur; kayıtlarda olup listede olmayanlar eklenir. */
 export function sayilanAdaylar(liste: string[], kayitli: unknown[]): Aday[] {
   const m = new Map<string, Aday>()
-  for (const ad of liste) if (anlamli(ad) && !m.has(sade(ad))) m.set(sade(ad), { deger: ad, sayi: 0 })
+  // Aksan farkı yalnız aramada sayılmaz: "ŞAMNU" ile "SAMNU" ayrı adlardır.
+  for (const ad of liste) if (anlamli(ad)) m.set(ad, { deger: ad, sayi: 0 })
+  const yakin = new Map<string, Aday>()
+  for (const a of m.values()) if (!yakin.has(sade(a.deger))) yakin.set(sade(a.deger), a)
   for (const ham of kayitli) {
     const ad = metin(ham)
     if (!anlamli(ad)) continue
-    const a = m.get(sade(ad))
+    const a = m.get(ad) ?? yakin.get(sade(ad))
     if (a) a.sayi++
-    else m.set(sade(ad), { deger: ad.toLocaleUpperCase('tr'), sayi: 1 })
+    else {
+      // Portal ve kayıt kuralı gibi toUpperCase: "Mini" → "MINI".
+      const yeni = { deger: ad.toUpperCase(), sayi: 1 }
+      m.set(yeni.deger, yeni)
+      yakin.set(sade(ad), yeni)
+    }
   }
   return [...m.values()]
 }

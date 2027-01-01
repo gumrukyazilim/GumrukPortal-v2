@@ -119,7 +119,7 @@ const markalar = o.sayilanAdaylar(['AUDI', 'BMW', 'MINI', 'ŠKODA', 'MERCEDES-BE
 const ara = (l, q) => o.oneriler(l, q).map((x) => x.deger)
 assert.deepEqual(ara(markalar, 'mini'), ['MINI'])
 assert.deepEqual(ara(markalar, 'skoda'), ['ŠKODA'])
-assert.deepEqual(ara(markalar, '').slice(0, 3), ['BMW', 'MINI', 'YENİ MARKA'])
+assert.deepEqual(ara(markalar, '').slice(0, 3), ['BMW', 'MINI', 'YENI MARKA'])
 assert.deepEqual(ara(markalar, 'm').slice(0, 2), ['MINI', 'MERCEDES-BENZ'])
 assert.deepEqual(ara(o.sayilanAdaylar(['FF OTOMOTİV', 'KARABAYIR'], []), 'otomotiv'), ['FF OTOMOTİV'])
 assert.equal(o.oneriler(o.sayilanAdaylar(Array.from({ length: 80 }, (_, i) => `M${i}`), []), 'm').length, 30)
@@ -130,6 +130,12 @@ const gonderen = o.gondericiAdaylari(
 assert.deepEqual(gonderen.map((x) => `${x.deger}:${x.sayi}`).sort(), [
   '21DB000675000 - PARK4U:0', '21DE000612631 - PARK4U:0', '21DE000666122 - AG AUTOMOBILE:2', '25DE000000001 - YENİ FİRMA:1', 'Kodsuz GmbH:2',
 ])
+const iki = o.sayilanAdaylar(['ŞAMNU GT', 'SAMNU GT'], ['SAMNU GT', 'SAMNU GT', 'ŞAMNU GT'])
+assert.deepEqual(o.oneriler(iki, 'samnu').map((x) => `${x.deger}:${x.sayi}`), ['SAMNU GT:2', 'ŞAMNU GT:1'])
+const { readFileSync } = await import('node:fs')
+const tse = JSON.parse(readFileSync(new URL('../src/data/tse-markalar.json', import.meta.url), 'utf8'))
+assert.equal(o.sayilanAdaylar(tse, []).length, new Set(tse).size)
+assert.deepEqual(ara(o.gondericiAdaylari([{ id: '21DE000666122', ad: 'DUZELTILMIS AD' }, { id: '21DE000666122', ad: 'ESKI AD' }], []), ''), ['21DE000666122 - DUZELTILMIS AD'])
 // Listede olmayan marka ve gönderici aynen (portal gibi büyük harf marka) kaydedilir
 const serbest = m.kayitKur(giris({ marka: 'listede yok', gonderici: 'Elle Yazilan Ltd' }), 'v2-y', new Date(2027, 0, 5))
 assert.deepEqual([serbest.marka, serbest.gonderici], ['LISTEDE YOK', 'Elle Yazilan Ltd'])
