@@ -147,7 +147,7 @@ export function TopluDilekce({ araclar, bugun, duzenle }: {
               {elle?.temel === temel && <Button type="button" size="sm" variant="ghost" onClick={() => setElle(null)}>Şablona dön</Button>}
             </div>
             {gunlukDurumu && <p role="status" className="mt-2 text-xs">{gunlukDurumu}</p>}
-            <p className="mt-2 text-xs text-muted-foreground">Metin saklanmaz; kopyalayınca günlüğe firma, şasi listesi ve muhatap yazılır (yazdırma günlüğe yazmaz). Göndermeden önce resmî unvanı, noktalı yerleri ve imzayı kontrol edin.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Metin saklanmaz; kopyalayınca günlüğe firma, şasi listesi ve muhatap yazılır (yazdırma, metin paylaşma ve indirme günlüğe yazmaz). Göndermeden önce resmî unvanı, noktalı yerleri ve imzayı kontrol edin.</p>
           </>
         ) : <p className="text-muted-foreground">Dilekçe için en az bir araç seçin.</p>}
       </Bolum>

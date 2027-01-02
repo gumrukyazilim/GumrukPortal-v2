@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { ClipboardList, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,9 @@ import { beyannameKarti, kartMetni, type BankaListesi, type Kart, type KartAlani
 import { sasiTemizle } from '@/lib/bicim'
 import { tarifeHazirla } from '@/lib/gtip-oneri'
 import type { Arac } from '@/lib/tipler'
+import { useYazdirma } from '@/lib/yazdir'
 import { KopyalaDugmesi } from './kopyala-dugmesi'
+import { YazdirmaYardimi } from './yazdirma-yardimi'
 
 /** A4 dikey, 7 mm kenar: basılabilir alan 196 × 283 mm (96 dpi piksel karşılığı yükseklik). */
 const EN = '196mm'
@@ -53,7 +55,7 @@ function KartSayfasi({ kart, ref, olcek }: { kart: Kart; ref?: Ref<HTMLDivElemen
 
 function KartOnizleme({ arac, vergiNo }: { arac: Arac; vergiNo: string }) {
   const [bankaListesi, setBankaListesi] = useState<BankaListesi | null>(null)
-  const [olcek, setOlcek] = useState<number | null>(null)
+  const { cikti, yardim, yazdir } = useYazdirma<{ kart: Kart; olcek: number }>()
   const sayfa = useRef<HTMLDivElement>(null)
   const [tarife, setTarife] = useState<Map<string, string>>()
   const kart = beyannameKarti(arac, { vergiNo, bankaListesi, tarife })
@@ -80,27 +82,15 @@ function KartOnizleme({ arac, vergiNo }: { arac: Arac; vergiNo: string }) {
   }, [])
 
   // İçerik A4'ten uzunsa çıktı küçültülür; her zaman tek sayfa.
-  const yazdir = () => setOlcek(Math.min(1, BOY_PX / (sayfa.current?.offsetHeight || BOY_PX)))
-
-  useLayoutEffect(() => {
-    if (olcek === null) return
-    const bitti = () => setOlcek(null)
-    const baslik = document.title
-    document.title = dosyaAdi
-    window.addEventListener('afterprint', bitti)
-    window.print()
-    return () => {
-      window.removeEventListener('afterprint', bitti)
-      document.title = baslik
-    }
-  }, [olcek, dosyaAdi])
+  const yazdirTikla = () => yazdir({ kart, olcek: Math.min(1, BOY_PX / (sayfa.current?.offsetHeight || BOY_PX)) }, dosyaAdi)
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" onClick={yazdir}><Printer /> Yazdır / PDF Kaydet</Button>
+        <Button type="button" size="sm" onClick={yazdirTikla}><Printer /> Yazdır / PDF Kaydet</Button>
         <KopyalaDugmesi metin={kartMetni(kart)} ad="Metin Kopyala" />
       </div>
+      {yardim && <YazdirmaYardimi metin={kartMetni(kart)} ad={dosyaAdi} />}
       {kart.eksikler.length > 0 && (
         <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           {kart.eksikler.length} alan eksik: {kart.eksikler.join(', ')}
@@ -109,10 +99,10 @@ function KartOnizleme({ arac, vergiNo }: { arac: Arac; vergiNo: string }) {
       <div className="min-h-0 overflow-auto rounded-lg border bg-white p-3">
         <div className="mx-auto w-fit"><KartSayfasi kart={kart} ref={sayfa} /></div>
       </div>
-      {olcek !== null && createPortal(
+      {cikti && createPortal(
         <div className="yazdirma-alani">
           <style>{'@page { size: A4 portrait; margin: 7mm } .yazdirma-alani * { -webkit-print-color-adjust: exact; print-color-adjust: exact }'}</style>
-          <KartSayfasi kart={kart} olcek={olcek} />
+          <KartSayfasi kart={cikti.kart} olcek={cikti.olcek} />
         </div>,
         document.body,
       )}

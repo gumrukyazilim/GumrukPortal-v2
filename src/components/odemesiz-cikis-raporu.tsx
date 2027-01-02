@@ -1,12 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { FileText, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import type { AracSatiri } from '@/lib/arac'
 import { paraYaz, tarihYaz } from '@/lib/bicim'
-import { odemesizCikisRaporu, type CikisRaporu, type CikisSatiri } from '@/lib/odemesiz-cikis'
+import { odemesizCikisMetni, odemesizCikisRaporu, type CikisRaporu, type CikisSatiri } from '@/lib/odemesiz-cikis'
 import type { CariHareket } from '@/lib/tipler'
+import { useYazdirma } from '@/lib/yazdir'
+import { YazdirmaYardimi } from './yazdirma-yardimi'
 
 /** A4 yatay, 7 mm kenar: basılabilir alan 283 × 196 mm (96 dpi piksel karşılığı yükseklik). */
 const EN = '283mm'
@@ -82,31 +84,16 @@ interface Props {
 
 function Onizleme({ cari, araclar, bugun, ilkFirma = '' }: Props) {
   const [firma, setFirma] = useState(ilkFirma)
-  // `n` her tıklamada artar: tarayıcı `afterprint` göndermese de yazdırma yeniden açılır.
-  const [baski, setBaski] = useState<{ olcek: number; n: number } | null>(null)
+  const { cikti, yardim, yazdir } = useYazdirma<{ rapor: CikisRaporu; firma: string; olcek: number }>()
   const sayfa = useRef<HTMLDivElement>(null)
   const rapor = odemesizCikisRaporu(cari, araclar, firma)
 
   // İçerik A4'ten uzunsa çıktı küçültülür; her zaman tek sayfa.
-  const yazdir = () => {
-    const olcek = Math.min(1, BOY_PX / (sayfa.current?.offsetHeight || BOY_PX))
-    setBaski((o) => ({ olcek, n: (o?.n ?? 0) + 1 }))
-  }
+  const yazdirTikla = () => yazdir(
+    { rapor, firma, olcek: Math.min(1, BOY_PX / (sayfa.current?.offsetHeight || BOY_PX)) }, 'Cari Hesap Listesi',
+  )
   const [kucuk, setKucuk] = useState(false)
   useEffect(() => setKucuk((sayfa.current?.offsetHeight ?? 0) * 0.6 > BOY_PX), [firma, cari])
-
-  useLayoutEffect(() => {
-    if (!baski) return
-    const bitti = () => setBaski(null)
-    const baslik = document.title
-    document.title = 'Cari Hesap Listesi'
-    window.addEventListener('afterprint', bitti)
-    window.print()
-    return () => {
-      window.removeEventListener('afterprint', bitti)
-      document.title = baslik
-    }
-  }, [baski])
 
   return (
     <>
@@ -118,8 +105,9 @@ function Onizleme({ cari, araclar, bugun, ilkFirma = '' }: Props) {
           <option value="">Tüm firmalar</option>
           {Object.keys(cari).sort((a, b) => a.localeCompare(b, 'tr')).map((f) => <option key={f} value={f}>{f}</option>)}
         </select>
-        <Button type="button" size="sm" onClick={yazdir}><Printer /> Yazdır / PDF Kaydet</Button>
+        <Button type="button" size="sm" onClick={yazdirTikla}><Printer /> Yazdır / PDF Kaydet</Button>
       </div>
+      {yardim && <YazdirmaYardimi metin={odemesizCikisMetni(rapor, firma, bugun)} ad="Cari Hesap Listesi" />}
       {kucuk && (
         <p role="alert" className="rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
           Liste uzun; tek sayfaya sığması için yazı çok küçülecek. Firma seçerek daraltabilirsiniz.
@@ -128,10 +116,10 @@ function Onizleme({ cari, araclar, bugun, ilkFirma = '' }: Props) {
       <div className="min-h-0 overflow-auto rounded-lg border bg-white p-3">
         <div className="mx-auto w-fit"><Sayfa rapor={rapor} firma={firma} bugun={bugun} ref={sayfa} /></div>
       </div>
-      {baski && createPortal(
+      {cikti && createPortal(
         <div className="yazdirma-alani">
           <style>{'@page { size: A4 landscape; margin: 7mm } .yazdirma-alani * { -webkit-print-color-adjust: exact; print-color-adjust: exact }'}</style>
-          <Sayfa rapor={rapor} firma={firma} bugun={bugun} olcek={baski.olcek} />
+          <Sayfa rapor={cikti.rapor} firma={cikti.firma} bugun={bugun} olcek={cikti.olcek} />
         </div>,
         document.body,
       )}

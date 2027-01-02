@@ -1,11 +1,12 @@
-import { useCallback, useState } from 'react'
 import { Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { AracSatiri } from '@/lib/arac'
-import { acikTarife, ardiyeKirilimi, ardiyeMetni, ardiyeVerisi, type Tarifeler } from '@/lib/ardiye'
+import { acikTarife, ardiyeKirilimi, ardiyeMetni, ardiyeVerisi, type ArdiyeVerisi, type Tarifeler } from '@/lib/ardiye'
 import { paraYaz } from '@/lib/bicim'
+import { useYazdirma } from '@/lib/yazdir'
 import { ArdiyeCiktisi } from './ardiye-ciktisi'
 import { KopyalaDugmesi } from './kopyala-dugmesi'
+import { YazdirmaYardimi } from './yazdirma-yardimi'
 
 export function ArdiyeOzeti({ satir, tarifeler, tarifeYedek, bugun, vergiNo }: {
   satir: AracSatiri
@@ -15,9 +16,8 @@ export function ArdiyeOzeti({ satir, tarifeler, tarifeYedek, bugun, vergiNo }: {
   /** Resmî tabloya yazılır; kayıtlı değilse satır boş kalır. */
   vergiNo: string
 }) {
-  const [yazdir, setYazdir] = useState(false)
+  const { cikti, yardim, yazdir } = useYazdirma<ArdiyeVerisi>()
   const veri = ardiyeVerisi(satir.arac, satir.gecenGun ?? 0, tarifeler, bugun, vergiNo)
-  const bitti = useCallback(() => setYazdir(false), [])
 
   if (!satir.gecenGun) return null
   const tarife = acikTarife(tarifeler, bugun.getFullYear())
@@ -34,9 +34,10 @@ export function ArdiyeOzeti({ satir, tarifeler, tarifeYedek, bugun, vergiNo }: {
       </dl>
       <div className="mt-3 flex flex-wrap gap-2">
         <KopyalaDugmesi metin={metin} ad="Ardiye özetini kopyala" />
-        <Button type="button" variant="outline" size="sm" onClick={() => setYazdir(true)}><Printer /> Yazdır</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => yazdir(veri, veri.dosyaAdi)}><Printer /> Yazdır</Button>
       </div>
-      {yazdir && <ArdiyeCiktisi v={veri} onBitti={bitti} />}
+      {yardim && <div className="mt-2"><YazdirmaYardimi metin={metin} ad={veri.dosyaAdi} /></div>}
+      {cikti && <ArdiyeCiktisi v={cikti} />}
     </>
   )
 }

@@ -1,7 +1,7 @@
 // Ödemesiz çıkış raporu: aracı çıkmış, borcu kapanmamış cari satırlar. Salt okunur, saf hesap.
 // Portalda ayrı bir alan yoktur; çıkış, `isCikti` işaretinden veya kapalı araç kaydından anlaşılır.
 import type { AracSatiri } from './arac'
-import { tarihOku } from './bicim'
+import { paraYaz, tarihOku, tarihYaz } from './bicim'
 import { bedeller, usdIzi, type Tutar } from './cari'
 import type { CariHareket } from './tipler'
 
@@ -115,4 +115,17 @@ export function odemesizCikisRaporu(cari: Record<string, CariHareket[]>, araclar
     aracSayisi: new Set(liste.map((s) => s.sasi)).size,
     firmaSayisi: new Set(liste.map((s) => s.firma)).size,
   }
+}
+
+/** Yazdırılamayan telefonlar için raporun düz metni. */
+export function odemesizCikisMetni(r: CikisRaporu, firma: string, bugun: Date): string {
+  const satir = (s: CikisSatiri, i: number) =>
+    `${i + 1}. ${s.firma} · ${s.sasi || 'şasi eksik'} · ${s.arac || '—'} · kayıt ${s.kayitTarihi || 'eksik'} · çıkış ${s.cikisTarihi || 'eksik'}` +
+    ` · ${paraYaz(s.g, '€', true)} gümrük · ${paraYaz(s.t, '₺', true)} TSE${s.notlar.length ? ` · ${s.notlar.join(' · ')}` : ''}`
+  return [
+    `CARİ HESAP LİSTESİ · ${firma || 'Tüm firmalar'} · ${tarihYaz(bugun)}`,
+    `${r.aracSayisi} araç · ${r.firmaSayisi} firma · Toplam ${paraYaz(r.toplam.g, '€', true)} gümrük, ${paraYaz(r.toplam.t, '₺', true)} TSE`,
+    ...r.kesin.map(satir),
+    ...(r.belirsiz.length ? [`UYARI: eksik veya belirsiz ${r.belirsiz.length} kayıt (toplama girmez)`, ...r.belirsiz.map(satir)] : []),
+  ].join('\n')
 }
