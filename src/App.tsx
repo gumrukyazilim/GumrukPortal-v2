@@ -284,6 +284,7 @@ export default function App() {
               {yeniKayit && veri.yonetici && duzenle && (
                 <GelenFormu
                   firmalar={(veri.firmaAdlari ?? []).filter((f) => !veri.firmaMeta?.[f]?.isArchived)}
+                  tumFirmalar={veri.firmaAdlari ?? []} arsivli={(f) => !!veri.firmaMeta?.[f]?.isArchived}
                   kayitlar={[...(veri.gelecek ?? []), ...satirlar.map((s) => s.arac)]}
                   ekGonderici={veri.ekGonderici ?? BOS_GONDERICI} bugun={bugun} duzenle={duzenle}
                   onKapat={() => setYeniKayit(false)}

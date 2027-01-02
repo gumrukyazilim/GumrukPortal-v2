@@ -14,8 +14,12 @@ import { OneriAlani } from './oneri-alani'
 
 const SECIM = 'h-8 w-full rounded-lg border border-input bg-background px-2 text-sm'
 
-export function GelenFormu({ firmalar, kayitlar, ekGonderici, bugun, duzenle, onKapat, onBitti }: {
+export function GelenFormu({ firmalar, tumFirmalar, arsivli, kayitlar, ekGonderici, bugun, duzenle, onKapat, onBitti }: {
+  /** Öneri listesi: arşivlenmemiş firmalar. */
   firmalar: string[]
+  /** Eşleştirme: kaydın bağlanacağı tüm adlar (arşivliler dahil). */
+  tumFirmalar: string[]
+  arsivli: (firma: string) => boolean
   kayitlar: OneriKaydi[]
   ekGonderici: Gonderen[]
   bugun: Date
@@ -67,7 +71,7 @@ export function GelenFormu({ firmalar, kayitlar, ekGonderici, bugun, duzenle, on
       <Input value={giris[ad]} onChange={(e) => setGiris({ ...giris, [ad]: e.target.value })} autoComplete="off" {...ek} />
     </label>
   )
-  const firma = firmaCoz(giris.firma, firmalar)
+  const firma = firmaCoz(giris.firma, tumFirmalar)
   const sasi = sasiTemizle(giris.sasi)
 
   return (
@@ -85,6 +89,7 @@ export function GelenFormu({ firmalar, kayitlar, ekGonderici, bugun, duzenle, on
           <OneriAlani className="sm:col-span-2" etiket="Firma *" deger={giris.firma} adaylar={oneriler.adaylar.firma} onDegis={(v) => setGiris((g) => ({ ...g, firma: v }))} />
           {!!firma.ad && firma.yeni && <p className="text-xs text-amber-700 sm:col-span-2 dark:text-amber-300">Yeni firma olarak kaydedilecek: {firma.ad}</p>}
           {!!firma.ad && !firma.yeni && firma.ad !== giris.firma && <p className="text-xs text-muted-foreground sm:col-span-2">Kayıtlı firma: {firma.ad}</p>}
+          {!!firma.ad && !firma.yeni && arsivli(firma.ad) && <p className="text-xs text-amber-700 sm:col-span-2 dark:text-amber-300">Bu firma arşivde: {firma.ad}</p>}
           <OneriAlani etiket="Marka" deger={giris.marka} adaylar={oneriler.adaylar.marka} onDegis={(v) => setGiris((g) => ({ ...g, marka: v }))} />
           {alan('model', 'Model')}
           {alan('yil', 'Yıl', { inputMode: 'numeric' })}

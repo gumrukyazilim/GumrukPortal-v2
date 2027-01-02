@@ -11,12 +11,15 @@ type Kayit = Pick<DegisiklikKaydi, 'durum' | 'geriAlinan'>
 /** Hiçbir günlük satırı silinmez; geri alınanlar ve geri almalar buradan ayırt edilir. */
 export function gunlukDurumlari(kayitlar: Record<string, Kayit>): Record<string, GunlukDurumu> {
   const yazildi = (k: Kayit) => k.durum === 'tamam' || k.durum === 'eksik'
-  const geriAlinan = new Set(Object.values(kayitlar).filter((k) => k.geriAlinan && yazildi(k)).map((k) => k.geriAlinan))
+  // Yarım kalan "yeni kayıt" geri alması asıl kaydı kapatmaz: tekrar denenir.
+  const yarimGeri = (k: Kayit) => !!k.geriAlinan && k.durum === 'eksik' && 'gelen' in k
+  const geriAlinan = new Set(Object.values(kayitlar).filter((k) => k.geriAlinan && yazildi(k) && !yarimGeri(k)).map((k) => k.geriAlinan))
   return Object.fromEntries(Object.entries(kayitlar).map(([id, k]) => [
     id,
     k.durum === 'iptal' ? 'yazilmadi'
       : !yazildi(k) ? 'yarim'
       : geriAlinan.has(id) ? 'geriAlindi'
+      : yarimGeri(k) ? 'yarim'
       : k.geriAlinan ? 'geriAlma'
       : k.durum === 'eksik' ? 'yarim' : 'gecerli',
   ]))

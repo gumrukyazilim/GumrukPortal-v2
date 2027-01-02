@@ -16,6 +16,7 @@ const m = await yukle('gelen-ekle')
 const gl = await yukle('gelecek-ekle')
 const k = await yukle('kiymet-temizlik')
 const c = await yukle('cari-yaz')
+const gunluk = await yukle('gunluk')
 
 const kopya = (x) => (x === undefined || x === null ? null : JSON.parse(JSON.stringify(x)))
 // Gerçek korumalar kullanılır: her liste yazımı kendi fark denetiminden geçmek zorunda.
@@ -166,6 +167,24 @@ for (const boz of [
   await assert.rejects(m.gelenGeriAl(depo, ekleme, kim()), /geri alınmadı/)
   assert.deepEqual(depo.veri, hali)
 }
+
+// Yarıda kalan geri alma: cari adımı reddedilir, ikinci deneme tamamlar
+depo = dolu()
+await m.gelenEkle(depo, giris(), kim())
+const yarim = `k${no}`
+depo.reddet = 'cariData/ÖRNEK OTOMOTİV'
+await assert.rejects(m.gelenGeriAl(depo, yarim, kim()), /yarıda kaldı/)
+assert.equal(depo.veri.decl.length, 2)
+let gd = gunluk.gunlukDurumlari(depo.veri.v2Kayit)
+assert.deepEqual([gd[yarim], gd[`k${no}`]], ['gecerli', 'yarim'])
+depo.reddet = ''
+await m.gelenGeriAl(depo, yarim, kim())
+assert.deepEqual([depo.veri.decl, depo.veri.kiymet.length, depo.veri.cariData['ÖRNEK OTOMOTİV'].length], [[eski], 1, 1])
+assert.equal(gunluk.gunlukDurumlari(depo.veri.v2Kayit)[yarim], 'geriAlindi')
+
+// Yazılamayan firma adı: ilk yazmadan önce ret
+depo = sahte({ firmNames: ['ABC A.Ş.'] })
+await assert.rejects(m.gelenEkle(depo, giris({ firma: 'abc a ş' }), kim()), /firma adıyla/)
 
 // Koruma: tam bir kayıt çıkar, gerisi aynı sırada
 const uc = [{ a: 1 }, { a: 2 }, { a: 3 }]

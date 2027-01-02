@@ -4,6 +4,7 @@
  * Portaldan farkları: şasi zorunlu ve her yerde tekil, Drive klasörü açılmaz, satırlar listenin sonuna eklenir.
  */
 import { sasiTemizle, tarihYaz } from './bicim'
+import { cariFirmaUygun } from './cari-yaz'
 import type { Depo, DegisiklikKaydi, Kim } from './duzenle'
 import { ayniSasi, faturaOku, firmaCoz, firmaTemizle, gelecekListesi, imza } from './gelecek-ekle'
 import { sonaEkle } from './gelecek-islem'
@@ -120,6 +121,7 @@ export async function gelenEkle(depo: Depo, giris: GelenGiris, { kim, simdi, kay
   const satir = gelenKayit(giris, [...adlar, ...Object.keys((await depo.oku('firm') ?? {}) as object)])
   const firma = satir.firma
   const anahtar = sasiTemizle(satir.sasi)
+  if (!cariFirmaUygun(firma)) throw new Error(`"${firma}" firma adıyla yazılamıyor; portaldan ekleyin.`)
   if (!silineniOnayla && await depo.oku(`gelecekSilinen/${anahtar}`)) throw new SilinmisGelen()
   await sasiSerbest(depo, anahtar)
 
@@ -186,8 +188,9 @@ export async function gelenGeriAl(depo: Depo, id: string, { kim, simdi, kayitNo 
   const { satir } = iz
   const anahtar = sasiTemizle(String(satir.sasi))
   const firma = String(satir.firma)
+  // decl en son: yarıda kalırsa araç görünür kalır ve geri alma tekrar denenebilir.
   const yollar: [string, Record<string, unknown> | undefined][] = [
-    ['decl', satir], [`firm/${firma}`, satir], ['kiymet', iz.kiymet], [`cariData/${firma}`, iz.cari],
+    ['kiymet', iz.kiymet], [`cariData/${firma}`, iz.cari], [`firm/${firma}`, satir], ['decl', satir],
   ]
   const cikacak: [string, Record<string, unknown>][] = []
   for (const [yol, beklenen] of yollar) {
@@ -207,7 +210,7 @@ export async function gelenGeriAl(depo: Depo, id: string, { kim, simdi, kayitNo 
       degisen: [{ yol: GELEN_GUNLUK_YOLU, eski: String(k.degisen[0]?.yeni ?? ''), yeni: null }],
     } satisfies DegisiklikKaydi,
   })
-  let eksik = false
+  let cikan = 0
   for (const [yol, beklenen] of cikacak) {
     const cikar = (mevcut: unknown) => {
       // Boş önbellek: sunucuda veri varsa reddedilip gerçek listeyle yeniden çağrılır.
@@ -220,14 +223,12 @@ export async function gelenGeriAl(depo: Depo, id: string, { kim, simdi, kayitNo 
       : yol.startsWith('cariData/') ? depo.listeIslem(yol, cikar)
       : depo.cikarIslem(yol, cikar)).catch(() => false)
     if (!yazildi) {
-      // İlk adım (decl) yazılamadıysa hiçbir şey değişmemiştir.
-      if (yol === 'decl') {
-        await depo.guncelle({ [`v2Kayit/${kayitNo}/durum`]: 'iptal' })
-        throw new Error('Liste bu arada değişmiş; geri alınmadı.')
-      }
-      eksik = true
+      await depo.guncelle({ [`v2Kayit/${kayitNo}/durum`]: cikan ? 'eksik' : 'iptal', ...(cikan ? { _meta: { updatedAt: simdi, device: 'v2-web' } } : {}) })
+      throw new Error(cikan
+        ? 'Geri alma yarıda kaldı; bazı satırlar çıkarıldı. Aynı kayıtta tekrar "Geri al" deyin.'
+        : 'Liste bu arada değişmiş; hiçbir şey yazılmadı.')
     }
+    cikan++
   }
-  await depo.guncelle({ _meta: { updatedAt: simdi, device: 'v2-web' }, [`v2Kayit/${kayitNo}/durum`]: eksik ? 'eksik' : 'tamam' })
-  if (eksik) throw new Error('Araç Gelen Araçlar\'dan çıkarıldı ama bağlı satırlardan biri kaldı; günlükte "eksik" görünür.')
+  await depo.guncelle({ _meta: { updatedAt: simdi, device: 'v2-web' }, [`v2Kayit/${kayitNo}/durum`]: 'tamam' })
 }
