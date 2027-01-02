@@ -38,6 +38,7 @@ const toplu = t.topluSureMetni(
   { makam: t.VARSAYILAN_MAKAM, imza: '', bugun },
 )
 resmi(denetle(toplu, 'toplu'), 'toplu')
+assert.equal(denetle(toplu, 'toplu').find((x) => x.metin.startsWith('Gereğini')).tur, 'paragraf')
 
 // Elle düzenlenmiş metinler: hiçbir karakter kaybolmaz
 const elle = 'YEŞİLKÖY GÜMRÜK MÜDÜRLÜĞÜNE\n\n\n<b>kalın</b> & "tırnak"\n\n  girintili\n\nSaygılarımızla,\nX\n\nEk satır\n'

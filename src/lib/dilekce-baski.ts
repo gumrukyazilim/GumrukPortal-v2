@@ -17,7 +17,7 @@ export function dilekceBloklari(metin: string): Blok[] {
     govdeBasladi = true
     if (ilk && makamMi(s)) return { tur: 'makam', metin: b }
     if (/^Saygılarımızla/i.test(s)) return { tur: 'imza', metin: b }
-    return { tur: !s.includes('\n') && s.length > 80 && !/^konu\b/i.test(s) ? 'paragraf' : 'satirlar', metin: b }
+    return { tur: !s.includes('\n') && !/^(konu\b|ekler\s*:|●)/i.test(s) ? 'paragraf' : 'satirlar', metin: b }
   })
 }
 
