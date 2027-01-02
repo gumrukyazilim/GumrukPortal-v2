@@ -8,6 +8,7 @@ import { geriAl, type DegisiklikKaydi } from '@/lib/duzenle'
 import { arsivGeriAl } from '@/lib/arsiv-kapat'
 import { gelecekGeriAl } from '@/lib/gelecek-islem'
 import { gondericiGeriAl } from '@/lib/gonderici-ekle'
+import { gelenGeriAl } from '@/lib/gelen-ekle'
 import { kiymetGeriAl } from '@/lib/kiymet-temizlik'
 import { hazirlikKaldir } from '@/lib/tse-hazirlik'
 import { degisiklikYazisi, DURUM_ADI, geriAlinabilir, gunlukDurumlari, type GunlukDurumu } from '@/lib/gunluk'
@@ -15,7 +16,7 @@ import { GunlukGeriAl } from './cari-islem'
 import { Rozet } from './rozet'
 import { SayfaBasligi } from './sayfa-basligi'
 
-function AracGeriAl({ id, hazirlik, kiymet, arsiv, gelecek, gonderici, duzenle }: { id: string; gonderici?: boolean; hazirlik?: string; kiymet?: boolean; arsiv?: boolean; gelecek?: boolean; duzenle: Duzenle }) {
+function AracGeriAl({ id, hazirlik, kiymet, arsiv, gelecek, gelen, gonderici, duzenle }: { id: string; gelen?: boolean; gonderici?: boolean; hazirlik?: string; kiymet?: boolean; arsiv?: boolean; gelecek?: boolean; duzenle: Duzenle }) {
   const [onay, setOnay] = useState(false)
   const [mesgul, setMesgul] = useState(false)
   const [hata, setHata] = useState('')
@@ -23,7 +24,7 @@ function AracGeriAl({ id, hazirlik, kiymet, arsiv, gelecek, gonderici, duzenle }
     setMesgul(true)
     setHata('')
     try {
-      await duzenle((depo, kim) => (gonderici ? gondericiGeriAl(depo, id, kim) : gelecek ? gelecekGeriAl(depo, id, kim) : arsiv ? arsivGeriAl(depo, id, kim) : kiymet ? kiymetGeriAl(depo, id, kim) : hazirlik ? hazirlikKaldir(depo, hazirlik, kim, id) : geriAl(depo, id, kim)))
+      await duzenle((depo, kim) => (gelen ? gelenGeriAl(depo, id, kim) : gonderici ? gondericiGeriAl(depo, id, kim) : gelecek ? gelecekGeriAl(depo, id, kim) : arsiv ? arsivGeriAl(depo, id, kim) : kiymet ? kiymetGeriAl(depo, id, kim) : hazirlik ? hazirlikKaldir(depo, hazirlik, kim, id) : geriAl(depo, id, kim)))
     } catch (e) {
       setHata(e instanceof Error ? e.message : String(e))
     }
@@ -43,7 +44,7 @@ function AracGeriAl({ id, hazirlik, kiymet, arsiv, gelecek, gonderici, duzenle }
   )
 }
 
-interface Satir { id: string; hazirlik?: string; kiymet?: boolean; arsiv?: boolean; gelecek?: boolean; gonderici?: boolean; t: number; kim: string; konu: string; yazi: string; durum: GunlukDurumu; geriAl: 'arac' | 'cari' | null }
+interface Satir { id: string; hazirlik?: string; kiymet?: boolean; arsiv?: boolean; gelecek?: boolean; gelen?: boolean; gonderici?: boolean; t: number; kim: string; konu: string; yazi: string; durum: GunlukDurumu; geriAl: 'arac' | 'cari' | null }
 
 export function Gunluk({ gunluk, cariGunluk, duzenle }: {
   gunluk: Record<string, DegisiklikKaydi>
@@ -61,6 +62,7 @@ export function Gunluk({ gunluk, cariGunluk, duzenle }: {
       arsiv: !!k.arsiv,
       gelecek: !!k.gelecek,
       gonderici: !!k.gonderici,
+      gelen: !!k.gelen,
       ...(k.degisen[0]?.yol === 'tseHazirlik' ? { hazirlik: k.sasi } : {}),
     })),
     ...Object.entries(cariGunluk).map(([id, k]): Satir => {
@@ -95,7 +97,7 @@ export function Gunluk({ gunluk, cariGunluk, duzenle }: {
                 {DURUM_ADI[s.durum] && <Rozet ton={s.durum === 'yarim' ? 'kirmizi' : 'notr'}>{DURUM_ADI[s.durum]}</Rozet>}
               </div>
             </div>
-            {s.geriAl === 'arac' && <AracGeriAl id={s.id} hazirlik={s.hazirlik} kiymet={s.kiymet} arsiv={s.arsiv} gelecek={s.gelecek} gonderici={s.gonderici} duzenle={duzenle} />}
+            {s.geriAl === 'arac' && <AracGeriAl id={s.id} hazirlik={s.hazirlik} kiymet={s.kiymet} arsiv={s.arsiv} gelecek={s.gelecek} gonderici={s.gonderici} gelen={s.gelen} duzenle={duzenle} />}
             {s.geriAl === 'cari' && <GunlukGeriAl id={s.id} duzenle={duzenle} />}
           </li>
         ))}

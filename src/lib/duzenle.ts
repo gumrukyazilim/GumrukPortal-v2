@@ -50,6 +50,8 @@ export interface Depo {
   gelecekIslem(fn: (mevcut: unknown) => unknown): Promise<boolean>
   /** `ekGonderici` dizisi üzerinde koşullu işlem. */
   gondericiIslem: (fn: (mevcut: unknown) => unknown) => Promise<boolean>
+  /** `decl` ve `firm/<firma>` listelerinden yalnız `cikarmaFarkiUygun` farkı (tek kayıt çıkarma). */
+  cikarIslem(yol: string, fn: (mevcut: unknown) => unknown): Promise<boolean>
   guncelle(yama: Record<string, unknown>): Promise<void>
 }
 
@@ -71,6 +73,8 @@ export interface DegisiklikKaydi {
   aciklama?: string
   /** Yalnız firma arşivindeki kayıtta yapılan değişiklik. */
   arsiv?: { firma: string }
+  /** Doğrudan eklenen gelen araç: geri almak için yazılan satırların tam hali. */
+  gelen?: { satir: Record<string, unknown>; yeniFirma: boolean; cari?: Record<string, unknown>; kiymet?: Record<string, unknown> }
   /** Eklenen gönderici; geri almak için. */
   gonderici?: { id: string; ad: string }
   /** Gelecek araç işlemi. `islem` yoksa eklemedir. `satir`: eklenen ya da işlemden önceki kayıt. */
@@ -96,7 +100,7 @@ export interface Etiket {
 
 export const sasiAnahtari = (s: unknown) => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
-/** Depoya yazılabilecek yerler. Araç listelerinin tamamı hiçbir zaman yazılmaz (kıymet temizliği: kiymetIslem). */
+/** Depoya yazılabilecek yerler. Araç listelerinin tamamı yalnız korumalı işlemlerle yazılır (kiymetIslem, cikarIslem). */
 export const kayitYoluUygun = (yol: string) => /^(decl\/\d+|kiymet\/\d+|firmNames\/\d+|firm\/[^/.#$[\]]+\/\d+)$/.test(yol)
 export const yamaYoluUygun = (yol: string) => /^(_meta|v2Kayit\/[\w-]+(\/durum)?|v2CariKayit\/[\w-]+(\/durum)?|v2Etiket\/[A-Z0-9]+|v2TseHazirlik\/[A-Z0-9]+|gelecekSilinen\/[A-Z0-9]+)$/.test(yol)
 
@@ -269,7 +273,7 @@ export function sonradanDegisen(kayit: unknown, gunluk: DegisiklikKaydi[]): stri
   const sade = (v: Deger | undefined) => (v === '' || v === undefined ? null : v)
   const son = new Map<string, { eski: Deger; yeni: Deger }>()
   for (const k of [...gunluk].sort((a, b) => b.t - a.t)) {
-    if (k.kiymet || k.arsiv || k.gelecek || k.gonderici) continue
+    if (k.kiymet || k.arsiv || k.gelecek || k.gelen || k.gonderici) continue
     if (k.geriAlinan) {
       // v2'den geri alma bilinçlidir: o alanlarda daha eski kayıtlara bakılmaz.
       for (const x of k.degisen) if (!son.has(x.yol)) son.set(x.yol, { eski: null, yeni: null })

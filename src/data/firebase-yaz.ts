@@ -5,6 +5,7 @@ import { get, ref, runTransaction, update } from 'firebase/database'
 import { cariYoluUygun, listeFarkiUygun } from '@/lib/cari-yaz'
 import { kayitYoluUygun, yamaYoluUygun, type Depo } from '@/lib/duzenle'
 import { gelecekFarkiUygun } from '@/lib/gelecek-ekle'
+import { cikarmaFarkiUygun } from '@/lib/gelen-ekle'
 import { gondericiFarkiUygun } from '@/lib/gonderici-ekle'
 import { kiymetFarkiUygun } from '@/lib/kiymet-temizlik'
 import { auth, db } from './firebase-oku'
@@ -70,6 +71,20 @@ export async function yaziciAc(kok: string): Promise<{ depo: Depo; kim: string }
         const yeni = fn(mevcut)
         yazilacak = yeni !== null && yeni !== undefined
         if (yazilacak && !gondericiFarkiUygun(mevcut, yeni)) {
+          yazilacak = false
+          return undefined
+        }
+        return yeni
+      }, { applyLocally: false })
+      return sonuc.committed && yazilacak
+    },
+    cikarIslem: async (yol, fn) => {
+      if (!/^(decl|firm\/[^/.#$[\]]+)$/.test(yol)) throw new Error(`Yazılamaz yol: ${yol}`)
+      let yazilacak = false
+      const sonuc = await runTransaction(ref(db, `${kok}/${yol}`), (mevcut: unknown) => {
+        const yeni = fn(mevcut)
+        yazilacak = yeni !== null && yeni !== undefined
+        if (yazilacak && !cikarmaFarkiUygun(mevcut, yeni)) {
           yazilacak = false
           return undefined
         }

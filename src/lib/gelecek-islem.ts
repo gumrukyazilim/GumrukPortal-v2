@@ -189,7 +189,7 @@ const sonrakiSira = (ham: unknown) =>
   Object.keys((ham ?? {}) as object).reduce((n, k) => (/^\d+$/.test(k) ? Math.max(n, Number(k) + 1) : n), 0)
 
 /** Listeyi topluca yazmaz: yalnız boş sıraya ekler. `varsa` doğru dönerse vazgeçer. */
-async function sonaEkle(depo: Depo, liste: string, deger: unknown, varsa: (ham: unknown) => boolean) {
+export async function sonaEkle(depo: Depo, liste: string, deger: unknown, varsa: (ham: unknown) => boolean) {
   for (let deneme = 0; deneme < 3; deneme++) {
     const ham = await depo.oku(liste)
     // Önceki deneme yazmış ama yanıtı kaybolmuş olabilir.

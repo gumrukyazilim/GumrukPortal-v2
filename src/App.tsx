@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
-import { ExternalLink, FilePlus2, Menu, Moon, Search, Sun } from 'lucide-react'
+import { ExternalLink, FilePlus2, Plus, Menu, Moon, Search, Sun } from 'lucide-react'
 import { Analiz } from '@/components/analiz'
 import { AracCekmecesi } from '@/components/arac-cekmecesi'
 import { AracTablosu } from '@/components/arac-tablosu'
@@ -7,6 +7,7 @@ import { Dilekceler } from '@/components/dilekceler'
 import { CariKartlar } from '@/components/cari-kartlar'
 import { FirmaArsivi } from '@/components/firma-arsivi'
 import { FirmaSecimi } from '@/components/firma-secimi'
+import { GelenFormu } from '@/components/gelen-ekle'
 import { GelecekAraclar } from '@/components/gelecek-araclar'
 import { Giris } from '@/components/giris'
 import { KiymetListesi } from '@/components/kiymet-listesi'
@@ -118,6 +119,8 @@ export default function App() {
     })
   }, [satirlar, gunluk])
   const secili = satirlar.find((s) => s.id === seciliId) ?? null
+  const [yeniKayit, setYeniKayit] = useState(false)
+  const [kayitBildirimi, setKayitBildirimi] = useState('')
   const [ardiyeSecimi, setArdiyeSecimi] = useState<ReadonlySet<string>>(() => new Set())
   const anahtarlar = useMemo(() => secimAnahtarlari(satirlar), [satirlar])
   const ardiyeAraclari = useMemo(() => seciliAraclar(satirlar, ardiyeSecimi), [satirlar, ardiyeSecimi])
@@ -268,8 +271,25 @@ export default function App() {
           {veri.tur === 'hazir' && sayfa.id === 'gelen' && (
             <div className="grid gap-5">
               <SayfaBasligi baslik="Araç Takip ve Operasyon" alt={`${tarihYaz(bugun)} itibarıyla`}>
-                <FirmaSecimi firmalar={firmalar} deger={firma} onSec={setFirma} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <FirmaSecimi firmalar={firmalar} deger={firma} onSec={setFirma} />
+                  {veri.yonetici && duzenle && (
+                    <Button type="button" onClick={() => { setKayitBildirimi(''); setYeniKayit(true) }}>
+                      <Plus /> Yeni Kayıt
+                    </Button>
+                  )}
+                </div>
               </SayfaBasligi>
+              {kayitBildirimi && <p role="status" className="rounded-xl border bg-card px-4 py-3 text-sm">{kayitBildirimi}</p>}
+              {yeniKayit && veri.yonetici && duzenle && (
+                <GelenFormu
+                  firmalar={(veri.firmaAdlari ?? []).filter((f) => !veri.firmaMeta?.[f]?.isArchived)}
+                  kayitlar={[...(veri.gelecek ?? []), ...satirlar.map((s) => s.arac)]}
+                  ekGonderici={veri.ekGonderici ?? BOS_GONDERICI} bugun={bugun} duzenle={duzenle}
+                  onKapat={() => setYeniKayit(false)}
+                  onBitti={(m) => { setYeniKayit(false); setKayitBildirimi(m) }}
+                />
+              )}
               {ezilenler.length > 0 && (
                 <div role="alert" className="rounded-xl border border-amber-500/40 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
                   <p>v2'de yapılan değişiklik eski değerine dönmüş. Portalda eski bir sekme kaydetmiş olabilir:</p>

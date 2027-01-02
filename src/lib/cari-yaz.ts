@@ -95,6 +95,8 @@ export const ayniSatir = (a: unknown, b: unknown) => sade(a) === sade(b)
 
 /** Son savunma: yazılacak liste, sunucudakinden tam bir satır fazla ya da eksik olmalı; gerisi birebir aynı. */
 export function listeFarkiUygun(eski: unknown, yeni: unknown): boolean {
+  // Olmayan kart yalnız v2 satırıyla açılabilir (yeni kayıt; portaldaki otomatikCariEkle).
+  if (eski === null || eski === undefined) return Array.isArray(yeni) && yeni.length === 1 && (yeni[0] as CariSatir | null)?.v2Id !== undefined
   if (!Array.isArray(eski) || !Array.isArray(yeni) || Math.abs(eski.length - yeni.length) !== 1) return false
   const [kisa, uzun] = eski.length < yeni.length ? [eski, yeni] : [yeni, eski]
   let i = 0

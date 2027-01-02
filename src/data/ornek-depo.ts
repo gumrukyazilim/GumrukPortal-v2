@@ -42,6 +42,13 @@ export function ornekDepo(veri: Nesne, degisti: () => void): Depo {
       degisti()
       return true
     },
+    cikarIslem: async (yol, fn) => {
+      const sonuc = fn(structuredClone(oku(yol)))
+      if (sonuc === undefined || sonuc === null) return false
+      koy(yol, sonuc)
+      degisti()
+      return true
+    },
     gondericiIslem: async (fn) => {
       const sonuc = fn(structuredClone(oku('ekGonderici')))
       if (sonuc === undefined || sonuc === null) return false
