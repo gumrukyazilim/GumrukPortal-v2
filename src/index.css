@@ -157,3 +157,36 @@
     break-inside: avoid;
   }
 }
+
+/* Dilekçe baskısı: A4 dikey; ölçüler portaldaki yazdırma penceresiyle aynı. */
+@media print {
+  .yazdirma-alani.dilekce-baski {
+    break-inside: auto;
+    color: #000;
+    background: transparent;
+    font: 10.5pt/1.45 'Times New Roman', Times, serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .dilekce-baski table { position: relative; z-index: 1; width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .dilekce-baski td { padding: 0 15mm; vertical-align: top; }
+  .dilekce-baski .ust { height: 18mm; }
+  .dilekce-baski .alt { height: 18mm; }
+  .dilekce-baski .ilk { height: 42mm; }
+  .dilekce-baski :is(.tarih, .makam, .paragraf, .satirlar, .imza) { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.45em; margin: 0 0 12px; }
+  .dilekce-baski .tarih { text-align: right; font-weight: 700; margin-bottom: 20px; }
+  .dilekce-baski .makam { text-align: center; font-weight: 700; font-size: 12pt; margin-bottom: 24px; }
+  .dilekce-baski .paragraf { text-align: justify; text-indent: 10mm; }
+  .dilekce-baski .imza { margin: 32px 0 0; text-align: right; break-inside: avoid; }
+  .dilekce-baski .imza > div { display: inline-block; width: 68mm; text-align: center; }
+
+  /* ŞAMNU GT antetli kağıt: 58 / 25 / 42 mm, satır aralığı 1.25. */
+  .dilekce-baski.antetli { line-height: 1.25; }
+  .dilekce-baski .dilekce-antet { position: fixed; left: 0; top: 0; width: 210mm; height: 297mm; background: 0 0 / 100% 100% no-repeat; }
+  .dilekce-baski.antetli td { padding: 0 25mm; }
+  .dilekce-baski.antetli .ust { height: 35mm; }
+  .dilekce-baski.antetli .ilk { height: 23mm; }
+  .dilekce-baski.antetli .alt { height: 42mm; }
+  .dilekce-baski.antetli .imza { padding-top: 24px; }
+  .dilekce-baski.antetli :is(.tarih, .makam, .paragraf, .satirlar, .imza) { min-height: 1.25em; }
+}

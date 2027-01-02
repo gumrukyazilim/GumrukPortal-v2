@@ -12,7 +12,9 @@ import { aracAramaMetni, firmaListesi, TUM_FIRMALAR } from '@/lib/sabitler'
 import {
   gumrukAdi, seciliSatirlar, topluDilekceKaydet, topluSureMetni, uyarilar, VARSAYILAN_MAKAM,
 } from '@/lib/toplu-dilekce'
+import { antetliMi } from '@/lib/dilekce-baski'
 import { Bolum } from './detay'
+import { YazdirDugmesi } from './dilekce-ciktisi'
 import { FirmaSecimi } from './firma-secimi'
 
 const TUM_GUMRUKLER = ''
@@ -138,10 +140,14 @@ export function TopluDilekce({ araclar, bugun, duzenle }: {
                 {kopyaSonucu === 'tamam' ? <Check /> : <Copy />}
                 <span role="status">{kopyaSonucu === 'tamam' ? 'Kopyalandı' : kopyaSonucu === 'hata' ? 'Kopyalanamadı' : 'Metni kopyala'}</span>
               </Button>
+              <YazdirDugmesi
+                metin={metin} dosyaAdi={`Sure Uzatim Dilekcesi ${secili.length} arac`}
+                antetli={secili.every((s) => antetliMi(s.arac.firma))}
+              />
               {elle?.temel === temel && <Button type="button" size="sm" variant="ghost" onClick={() => setElle(null)}>Şablona dön</Button>}
             </div>
             {gunlukDurumu && <p role="status" className="mt-2 text-xs">{gunlukDurumu}</p>}
-            <p className="mt-2 text-xs text-muted-foreground">Metin saklanmaz; kopyalayınca günlüğe firma, şasi listesi ve muhatap yazılır. Göndermeden önce resmî unvanı, noktalı yerleri ve imzayı kontrol edin.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Metin saklanmaz; kopyalayınca günlüğe firma, şasi listesi ve muhatap yazılır (yazdırma günlüğe yazmaz). Göndermeden önce resmî unvanı, noktalı yerleri ve imzayı kontrol edin.</p>
           </>
         ) : <p className="text-muted-foreground">Dilekçe için en az bir araç seçin.</p>}
       </Bolum>

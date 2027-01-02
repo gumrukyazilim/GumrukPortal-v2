@@ -4,8 +4,10 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { AracSatiri } from '@/lib/arac'
 import { dilekceMetni, onDoldur } from '@/lib/dilekce'
+import { antetliMi } from '@/lib/dilekce-baski'
 import { SABLONLAR } from '@/lib/dilekce-sablonlari'
 import { Bolum } from './detay'
+import { YazdirDugmesi } from './dilekce-ciktisi'
 import { KopyalaDugmesi } from './kopyala-dugmesi'
 
 export function DilekceSekmesi({ satir, vergiNo, bugun }: { satir: AracSatiri; vergiNo: string; bugun: Date }) {
@@ -43,6 +45,7 @@ export function DilekceSekmesi({ satir, vergiNo, bugun }: { satir: AracSatiri; v
         <Textarea aria-label="Dilekçe metni" rows={16} value={metin} onChange={(e) => setElle(e.target.value)} />
         <div className="mt-2 flex flex-wrap gap-2">
           <KopyalaDugmesi metin={metin} ad="Metni kopyala" />
+          <YazdirDugmesi metin={metin} dosyaAdi={`${SABLONLAR[anahtar].baslik} ${satir.arac.sasi ?? ''}`} antetli={antetliMi(satir.arac.firma)} />
           {elle !== null && <Button type="button" size="sm" variant="ghost" onClick={() => setElle(null)}>Şablona dön</Button>}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Taslak kaydedilmez. Göndermeden önce firmanın resmî unvanını, noktalı yerleri ve imzayı kontrol edin.</p>

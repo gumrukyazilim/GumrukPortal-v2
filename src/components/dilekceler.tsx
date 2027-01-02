@@ -41,7 +41,7 @@ export function Dilekceler({ araclar, firmaMeta, bugun, duzenle }: {
     <div className="grid grid-cols-1 gap-5">
       <SayfaBasligi baslik="Dilekçeler" alt={toplu
         ? 'Araçları işaretleyin, tek süre dilekçesi oluşturun · araç kayıtları değişmez'
-        : 'Araç seçin, şablonu doldurun, metni kopyalayın · hiçbir şey kaydedilmez'}>
+        : 'Araç seçin, şablonu doldurun, metni kopyalayın veya yazdırın · hiçbir şey kaydedilmez'}>
         <PortalBaglantisi sasi={toplu ? undefined : secili?.arac.sasi} />
       </SayfaBasligi>
       <div className="flex flex-wrap gap-2">
