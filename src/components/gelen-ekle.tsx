@@ -53,7 +53,10 @@ export function GelenFormu({ firmalar, kayitlar, ekGonderici, bugun, duzenle, on
       onBitti(`${ad} eklendi. Geri almak için Değişiklik Günlüğü'nü kullanın.`)
     } catch (x) {
       if (x instanceof SilinmisGelen) setOnay({ bos, silinmis: true, imza: sonImza })
-      else setHata(x instanceof Error ? x.message : String(x))
+      else {
+        setOnay(null)
+        setHata(x instanceof Error ? x.message : String(x))
+      }
       setMesgul(false)
     }
   }
